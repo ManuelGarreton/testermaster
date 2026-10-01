@@ -1,0 +1,4 @@
+# Validate these pins against your Python before relying on the adapter; loosen if your toolchain differs.
+pytest>=8
+coverage>=7
+cosmic-ray>=8

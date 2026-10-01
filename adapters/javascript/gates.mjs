@@ -1,0 +1,284 @@
+#!/usr/bin/env node
+/**
+ * JavaScript adapter: baseline, coverage and mutation gates (contract: adapters/README.md).
+ *
+ * Usage:
+ *   node gates.mjs --target src/pricing.js --tests src/pricing.test.js \
+ *       [--project-root .] [--skip-mutation] [--time-budget 120]
+ *
+ * Runs Vitest (baseline + V8 coverage) and Stryker (mutation) from the project that owns the target.
+ * Those tools must be installed in that project (see adapters/javascript/README.md).
+ * Prints one JSON document on stdout; logs go to stderr. Stryker mutates inside its own sandbox copy, so
+ * the project sources are never modified.
+ */
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { parseArgs } from "node:util";
+
+const log = (msg) => process.stderr.write(`[gates] ${msg}\n`);
+const fail = (msg, code = 2) => {
+  process.stderr.write(`error: ${msg}\n`);
+  process.exit(code);
+};
+const fwd = (p) => p.split(path.sep).join("/");
+
+// ---------------------------------------------------------------- environment
+
+function findProjectRoot(fromDir) {
+  for (let dir = fromDir; ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, "package.json"))) return dir;
+    if (path.dirname(dir) === dir) return fromDir;
+  }
+}
+
+/** Locate an installed package by walking up node_modules directories (handles hoisted monorepos). */
+function findPackage(root, name) {
+  for (let dir = root; ; dir = path.dirname(dir)) {
+    const pj = path.join(dir, "node_modules", name, "package.json");
+    if (fs.existsSync(pj)) return { dir: path.dirname(pj), json: JSON.parse(fs.readFileSync(pj, "utf8")) };
+    if (path.dirname(dir) === dir) return null;
+  }
+}
+
+function binPath(pkg, binName) {
+  const bin = typeof pkg.json.bin === "string" ? pkg.json.bin : pkg.json.bin?.[binName];
+  return bin ? path.join(pkg.dir, bin) : null;
+}
+
+/** Run a child, killing its whole process tree on timeout. Resolves {code, out}. */
+function run(args, { cwd, timeoutMs }) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, args, { cwd, detached: process.platform !== "win32" });
+    let out = "";
+    let timedOut = false;
+    child.stdout.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (out += d));
+    const kill = () => {
+      if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
+      else {
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch {}
+      }
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      kill();
+    }, timeoutMs);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code: timedOut ? 124 : code, out, timedOut });
+    });
+  });
+}
+
+// ------------------------------------------------------- vitest wrapper config
+
+/**
+ * A config that keeps the project's own Vitest settings but restricts the run to the one test file, so
+ * the metrics describe that suite and not every test in the repo.
+ */
+function writeWrapperConfig(root, testRel) {
+  const candidates = ["vitest.config.ts", "vitest.config.mts", "vitest.config.js", "vitest.config.mjs",
+    "vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs"];
+  const base = candidates.find((c) => fs.existsSync(path.join(root, c)));
+  const body = base
+    ? `import { mergeConfig } from "vitest/config";
+import baseExport from "./${base}";
+const base = typeof baseExport === "function" ? await baseExport({ mode: "test", command: "serve" }) : baseExport;
+const merged = mergeConfig(base, {});
+merged.test = { ...(merged.test || {}), include: [${JSON.stringify(testRel)}], exclude: [] };
+export default merged;
+`
+    : `export default { test: { include: [${JSON.stringify(testRel)}] } };\n`;
+  const file = path.join(root, ".testermaster.vitest.config.mjs");
+  fs.writeFileSync(file, body);
+  return file;
+}
+
+// ------------------------------------------------------------ baseline + coverage
+
+function lineOf(entry, id) {
+  return entry.statementMap[id].start.line;
+}
+
+function parseCoverage(file, targetAbs) {
+  const empty = { line: 0.0, branch: 0.0, uncovered_lines: [], missing_branches: [] };
+  if (!fs.existsSync(file)) return empty;
+  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  const entry = Object.values(data).find((e) => path.resolve(e.path) === targetAbs);
+  if (!entry) return empty;
+
+  const lines = new Map(); // line -> covered?
+  for (const id of Object.keys(entry.statementMap)) {
+    const ln = lineOf(entry, id);
+    lines.set(ln, (lines.get(ln) ?? false) || entry.s[id] > 0);
+  }
+  let totalBranches = 0;
+  let coveredBranches = 0;
+  const missing = [];
+  for (const [id, counts] of Object.entries(entry.b)) {
+    const line = entry.branchMap[id].line ?? entry.branchMap[id].loc.start.line;
+    counts.forEach((c, i) => {
+      totalBranches += 1;
+      if (c > 0) coveredBranches += 1;
+      else missing.push([line, i]);
+    });
+  }
+  const covered = [...lines.values()].filter(Boolean).length;
+  return {
+    line: lines.size ? +(covered / lines.size).toFixed(4) : 1.0,
+    branch: totalBranches ? +(coveredBranches / totalBranches).toFixed(4) : 1.0,
+    uncovered_lines: [...lines.entries()].filter(([, c]) => !c).map(([l]) => l).sort((a, b) => a - b),
+    missing_branches: missing,
+  };
+}
+
+async function baselineAndCoverage({ root, vitest, wrapper, testRel, targetRel, targetAbs, tmp, timeoutMs }) {
+  const jsonOut = path.join(tmp, "base.json");
+  const covDir = path.join(tmp, "cov");
+  const args = [binPath(vitest, "vitest"), "run", testRel, "--config", wrapper, "--reporter=json",
+    `--outputFile=${jsonOut}`, "--coverage.enabled", "--coverage.provider=v8", "--coverage.reporter=json",
+    `--coverage.reportsDirectory=${covDir}`, `--coverage.include=${fwd(targetRel)}`, "--coverage.clean"];
+  const res = await run(args, { cwd: root, timeoutMs });
+
+  let report = null;
+  try {
+    report = JSON.parse(fs.readFileSync(jsonOut, "utf8"));
+  } catch {}
+  const failed = [];
+  for (const suite of report?.testResults ?? [])
+    for (const a of suite.assertionResults ?? []) if (a.status === "failed") failed.push(a.fullName);
+  if (report?.testResults?.some((s) => s.status === "failed" && !(s.assertionResults ?? []).length))
+    failed.push("(a test file failed to load)");
+
+  const passed = !!report && report.success === true && failed.length === 0;
+  const baseline = { passed, tests: report?.numTotalTests ?? 0, failed,
+    output_tail: res.out.split("\n").slice(-25).join("\n") };
+  const coverage = passed ? parseCoverage(path.join(covDir, "coverage-final.json"), targetAbs) : null;
+  return { baseline, coverage };
+}
+
+// ------------------------------------------------------------------- mutation
+
+function renderDiff(src, loc, replacement) {
+  const lines = src.split("\n");
+  const { start, end } = loc;
+  const original = lines[start.line - 1] ?? "";
+  if (start.line !== end.line) return `-${original}\n+(multi-line mutation, replaced by: ${replacement})`;
+  const mutated = original.slice(0, start.column - 1) + replacement + original.slice(end.column - 1);
+  return `-${original}\n+${mutated}`;
+}
+
+async function mutation({ root, stryker, wrapper, targetRel, targetAbs, tmp, budgetMs, baseSecs }) {
+  const cfgFile = path.join(tmp, "stryker.json");
+  const reportFile = path.join(tmp, "stryker-report.json");
+  fs.writeFileSync(cfgFile, JSON.stringify({
+    testRunner: "vitest",
+    mutate: [fwd(targetRel)],
+    reporters: ["json"],
+    jsonReporter: { fileName: reportFile },
+    coverageAnalysis: "perTest",
+    timeoutMS: Math.max(5000, Math.round(baseSecs * 5000)),
+    tempDirName: ".testermaster-stryker-tmp",
+    cleanTempDir: true,
+    vitest: { configFile: path.basename(wrapper) },
+    ignorePatterns: ["reports", ".testermaster-stryker-tmp"],
+  }));
+
+  const res = await run([binPath(stryker, "stryker"), "run", cfgFile], { cwd: root, timeoutMs: budgetMs });
+  fs.rmSync(path.join(root, ".testermaster-stryker-tmp"), { recursive: true, force: true });
+  if (res.timedOut) return { error: "mutation exceeded the time budget; raise --time-budget or target a smaller file" };
+  if (!fs.existsSync(reportFile)) return { error: "stryker produced no report:\n" + res.out.slice(-800) };
+
+  const report = JSON.parse(fs.readFileSync(reportFile, "utf8"));
+  const [, fileEntry] = Object.entries(report.files).find(([k]) => path.resolve(root, k) === targetAbs) ?? [];
+  if (!fileEntry) return { error: "stryker report does not include the target file" };
+  const src = fs.readFileSync(targetAbs, "utf8");
+
+  let killed = 0, survived = 0, total = 0;
+  const survivors = [];
+  let silentSurvivors = 0;
+  for (const m of fileEntry.mutants) {
+    if (m.status === "CompileError" || m.status === "RuntimeError" || m.status === "Ignored") continue;
+    total += 1;
+    if (m.status === "Killed" || m.status === "Timeout") killed += 1;
+    else {
+      survived += 1;
+      if (m.status === "Survived" && (m.coveredBy?.length ?? 0) > 0 && (m.testsCompleted ?? 0) === 0) silentSurvivors += 1;
+      const base = path.basename(targetAbs).replace(/\.[^.]+$/, "");
+      survivors.push({
+        key: `${base}:${m.mutatorName}:${m.location.start.line}:${m.location.start.column}`,
+        operator: m.mutatorName,
+        line: m.location.start.line,
+        status: m.status,
+        diff: renderDiff(src, m.location, m.replacement ?? ""),
+      });
+    }
+  }
+  // Guard against a silent runner incompatibility: covered mutants that never ran a single test.
+  if (killed === 0 && silentSurvivors > 0 && silentSurvivors === survived)
+    return { error: "every covered mutant survived without running any test: the Stryker Vitest runner is " +
+      "probably incompatible with the installed Vitest version (see adapters/javascript/README.md)" };
+  return { score: total ? +(killed / total).toFixed(4) : 0.0, total, killed, survived, sampled: false, survivors };
+}
+
+// ----------------------------------------------------------------------- main
+
+const { values: a } = parseArgs({
+  options: {
+    target: { type: "string" }, tests: { type: "string" }, "project-root": { type: "string" },
+    "skip-mutation": { type: "boolean", default: false }, "time-budget": { type: "string", default: "120" },
+  },
+});
+if (!a.target || !a.tests) fail("--target and --tests are required");
+
+const t0 = Date.now();
+const elapsed = () => (Date.now() - t0) / 1000;
+const budget = Number(a["time-budget"]);
+const targetAbs = path.resolve(a.target);
+const testsAbs = path.resolve(a.tests);
+if (!fs.existsSync(targetAbs) || !fs.existsSync(testsAbs)) fail("--target and --tests must be existing files");
+const root = a["project-root"] ? path.resolve(a["project-root"]) : findProjectRoot(path.dirname(targetAbs));
+const rel = (p) => path.relative(root, p);
+if (rel(targetAbs).startsWith("..") || rel(testsAbs).startsWith(".."))
+  fail("target and tests must live inside the project root " + root);
+
+const vitest = findPackage(root, "vitest");
+const covV8 = findPackage(root, "@vitest/coverage-v8");
+const stryker = findPackage(root, "@stryker-mutator/core");
+const strykerVitest = findPackage(root, "@stryker-mutator/vitest-runner");
+const missing = [!vitest && "vitest", !covV8 && "@vitest/coverage-v8"].filter(Boolean);
+if (missing.length) fail(`missing in ${root}: ${missing.join(", ")}. Install: npm i -D ${missing.join(" ")}`);
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "testermaster-"));
+const wrapper = writeWrapperConfig(root, fwd(rel(testsAbs)));
+const result = { language: "javascript", target: a.target, tests: a.tests, baseline: null, coverage: null, mutation: null };
+try {
+  const b0 = Date.now();
+  const bc = await baselineAndCoverage({ root, vitest, wrapper, testRel: fwd(rel(testsAbs)),
+    targetRel: rel(targetAbs), targetAbs, tmp, timeoutMs: Math.max(30, budget / 2) * 1000 });
+  const baseSecs = (Date.now() - b0) / 1000;
+  Object.assign(result, bc);
+  log(`baseline passed=${bc.baseline.passed} in ${baseSecs.toFixed(1)}s`);
+  if (bc.coverage) log(`coverage line=${bc.coverage.line} branch=${bc.coverage.branch}`);
+
+  if (bc.baseline.passed && !a["skip-mutation"]) {
+    const vmajor = Number(vitest.json.version.split(".")[0]);
+    if (!stryker || !strykerVitest)
+      result.mutation = { error: "stryker not installed. Install: npm i -D @stryker-mutator/core @stryker-mutator/vitest-runner" };
+    else if (vmajor >= 5)
+      result.mutation = { error: `vitest ${vitest.json.version} is not supported by @stryker-mutator/vitest-runner ` +
+        `${strykerVitest.json.version} (validated with vitest 4.1). Pin vitest@4 to measure mutation.` };
+    else
+      result.mutation = await mutation({ root, stryker, wrapper, targetRel: rel(targetAbs), targetAbs, tmp,
+        budgetMs: Math.max(10, budget - elapsed() - 5) * 1000, baseSecs });
+  }
+} finally {
+  fs.rmSync(wrapper, { force: true });
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+result.seconds = +elapsed().toFixed(1);
+process.stdout.write(JSON.stringify(result, null, 2) + "\n");

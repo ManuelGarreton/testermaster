@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Python adapter: baseline, coverage and mutation gates (contract: adapters/README.md).
+
+Usage:
+    python gates.py --target src/pricing.py --tests tests/test_pricing.py \
+        [--project-root .] [--skip-mutation] [--time-budget 120]
+
+Prints one JSON document on stdout; logs go to stderr. The project is copied to a temporary
+directory, so mutation never touches the original sources.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+SHARD_TIMEOUT_FLOOR = 5.0
+IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", ".venv", "venv", "node_modules", ".pytest_cache")
+
+
+def log(msg: str) -> None:
+    print(f"[gates] {msg}", file=sys.stderr, flush=True)
+
+
+def run(cmd, cwd, env=None, timeout=None):
+    """Run a command, return (returncode, combined output). A timeout yields (124, partial output)."""
+    try:
+        p = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"")
+        out = out.decode(errors="replace") if isinstance(out, bytes) else out
+        return 124, out
+
+
+def missing_tools() -> list[str]:
+    missing = []
+    for mod in ("pytest", "coverage"):
+        r = subprocess.run([sys.executable, "-c", f"import {mod}"], capture_output=True)
+        if r.returncode:
+            missing.append(mod)
+    return missing
+
+
+def have_cosmic_ray() -> bool:
+    return subprocess.run([sys.executable, "-m", "cosmic_ray.cli", "--help"], capture_output=True).returncode == 0
+
+
+def make_env(ws_root: Path, target_dir: Path) -> dict:
+    env = dict(os.environ)
+    paths = [str(target_dir), str(target_dir.parent), str(ws_root)]
+    env["PYTHONPATH"] = os.pathsep.join(paths + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
+def baseline(tests: Path, cwd: Path, env: dict, timeout: float) -> dict:
+    rc, out = run([sys.executable, "-m", "pytest", str(tests), "-q", "-p", "no:cacheprovider",
+                   "-rf", "--no-header"], cwd, env, timeout)
+    failed = [ln.split(" ", 2)[1] for ln in out.splitlines() if ln.startswith("FAILED ")]
+    tests_n = 0
+    for ln in reversed(out.splitlines()):
+        if " passed" in ln or " failed" in ln or " error" in ln:
+            tests_n = sum(int(tok) for prev, tok in zip(ln.split()[1:], ln.split()) if prev.rstrip(",") in
+                          ("passed", "failed", "error", "errors") and tok.isdigit())
+            break
+    return {"passed": rc == 0, "tests": tests_n, "failed": failed, "output_tail": "\n".join(out.splitlines()[-25:])}
+
+
+def coverage(target: Path, tests: Path, cwd: Path, env: dict, timeout: float) -> dict:
+    data = cwd / ".cov_data"
+    env = dict(env, COVERAGE_FILE=str(data))
+    run([sys.executable, "-m", "coverage", "run", "--branch", f"--include={target}", "-m", "pytest",
+         str(tests), "-q", "-p", "no:cacheprovider"], cwd, env, timeout)
+    out_json = cwd / "cov.json"
+    run([sys.executable, "-m", "coverage", "json", "-o", str(out_json), f"--include={target}"], cwd, env, 60)
+    if not out_json.exists():
+        return {"line": 0.0, "branch": 0.0, "uncovered_lines": [], "missing_branches": []}
+    files = json.loads(out_json.read_text()).get("files", {})
+    entry = next((v for k, v in files.items() if (cwd / k).resolve() == target.resolve()), None)
+    if entry is None:
+        return {"line": 0.0, "branch": 0.0, "uncovered_lines": [], "missing_branches": []}
+    s = entry["summary"]
+    n_st, n_br = s.get("num_statements", 0), s.get("num_branches", 0)
+    line = s.get("covered_lines", 0) / n_st if n_st else 1.0
+    branch = s.get("covered_branches", 0) / n_br if n_br else 1.0
+    return {"line": round(line, 4), "branch": round(branch, 4),
+            "uncovered_lines": entry.get("missing_lines", []),
+            "missing_branches": entry.get("missing_branches", [])}
+
+
+def mutation(target: Path, tests: Path, cwd: Path, env: dict, budget: float, base_secs: float) -> dict:
+    """Run Cosmic Ray on the workspace copy; return the mutation block of the contract."""
+    start = time.perf_counter()
+    cfg, db = cwd / "cr.toml", cwd / "cr.sqlite"
+    per_mutant = max(SHARD_TIMEOUT_FLOOR, base_secs * 5)
+    cfg.write_text(
+        "[cosmic-ray]\n"
+        f'module-path = "{target.as_posix()}"\n'
+        f"timeout = {per_mutant:.1f}\n"
+        "excluded-modules = []\n"
+        f'test-command = "{Path(sys.executable).as_posix()} -m pytest -x -q -p no:cacheprovider '
+        f'{tests.as_posix()}"\n\n[cosmic-ray.distributor]\nname = "local"\n')
+    cr = [sys.executable, "-m", "cosmic_ray.cli"]
+    rc, out = run(cr + ["init", str(cfg), str(db)], cwd, env, 60)
+    if rc:
+        raise RuntimeError("cosmic-ray init failed:\n" + out[-800:])
+    rc, out = run(cr + ["baseline", str(cfg)], cwd, env, 120)
+    if rc:
+        raise RuntimeError("cosmic-ray baseline failed:\n" + out[-800:])
+    remaining = max(1.0, budget - (time.perf_counter() - start))
+    run(cr + ["exec", str(cfg), str(db)], cwd, env, remaining)  # a timeout leaves partial results, which we keep
+    rc, dump = run(cr + ["dump", str(db)], cwd, env, 60)
+
+    killed = survived = total = 0
+    survivors = []
+    for ln in dump.splitlines():
+        try:
+            item, result = json.loads(ln)
+        except ValueError:
+            continue
+        if result is None:
+            continue  # never executed (budget ran out)
+        total += 1
+        outcome = (result.get("test_outcome") or "").lower()
+        worker = (result.get("worker_outcome") or "").lower()
+        if outcome == "killed" or worker == "timeout" or outcome == "timeout":
+            killed += 1
+        elif outcome == "survived":
+            survived += 1
+            m = item["mutations"][0]
+            module = Path(m["module_path"]).stem
+            line = m["start_pos"][0]
+            survivors.append({"key": f'{module}:{m["operator_name"]}:{m["occurrence"]}:{line}',
+                              "operator": m["operator_name"], "line": line,
+                              "diff": result.get("diff", "")})
+        else:  # incompetent mutant (could not be applied/imported): not counted
+            total -= 1
+    scheduled = len([1 for _ in dump.splitlines()])
+    return {"score": round(killed / total, 4) if total else 0.0, "total": total, "killed": killed,
+            "survived": survived, "sampled": total < scheduled, "survivors": survivors}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--target", required=True)
+    ap.add_argument("--tests", required=True)
+    ap.add_argument("--project-root", default=None, help="default: directory of the target")
+    ap.add_argument("--skip-mutation", action="store_true")
+    ap.add_argument("--time-budget", type=float, default=120.0, help="seconds for the whole run")
+    args = ap.parse_args()
+
+    miss = missing_tools()
+    if miss:
+        print(f"error: missing Python packages: {', '.join(miss)}. Install adapters/python/requirements.txt",
+              file=sys.stderr)
+        return 2
+
+    t0 = time.perf_counter()
+    target_src, tests_src = Path(args.target).resolve(), Path(args.tests).resolve()
+    root_src = Path(args.project_root).resolve() if args.project_root else target_src.parent
+    if not target_src.is_file() or not tests_src.is_file():
+        print("error: --target and --tests must be existing files", file=sys.stderr)
+        return 2
+
+    with tempfile.TemporaryDirectory(prefix="testermaster_") as tmp:
+        ws = Path(tmp) / "ws"
+        shutil.copytree(root_src, ws, ignore=IGNORE)
+        target = ws / target_src.relative_to(root_src)
+        tests = Path(tmp) / tests_src.name  # outside the mutated tree, like a real test run
+        shutil.copy2(tests_src, tests)
+        env = make_env(ws, target.parent)
+
+        result = {"language": "python", "target": args.target, "tests": args.tests,
+                  "baseline": None, "coverage": None, "mutation": None}
+        b0 = time.perf_counter()
+        result["baseline"] = baseline(tests, ws, env, max(10.0, args.time_budget / 3))
+        base_secs = time.perf_counter() - b0
+        log(f"baseline passed={result['baseline']['passed']} in {base_secs:.1f}s")
+
+        if result["baseline"]["passed"]:
+            left = lambda: args.time_budget - (time.perf_counter() - t0)  # noqa: E731
+            result["coverage"] = coverage(target, tests, ws, env, max(10.0, left() / 2))
+            log(f"coverage line={result['coverage']['line']} branch={result['coverage']['branch']}")
+            if not args.skip_mutation:
+                if have_cosmic_ray():
+                    try:
+                        result["mutation"] = mutation(target, tests, ws, env, max(5.0, left() - 5), base_secs)
+                    except RuntimeError as e:
+                        log(str(e))
+                        result["mutation"] = {"error": str(e)}
+                else:
+                    result["mutation"] = {"error": "cosmic-ray not installed (see requirements.txt)"}
+        result["seconds"] = round(time.perf_counter() - t0, 1)
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

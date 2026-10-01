@@ -1,0 +1,12 @@
+{
+  "name": "testermaster-javascript-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "JavaScript measurement adapter for TesterMaster (Vitest, V8 coverage, Stryker).",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "acorn": "^8.14.0"
+  }
+}

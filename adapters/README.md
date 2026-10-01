@@ -1,0 +1,83 @@
+# Language adapters
+
+The skills in `skills/` are language-agnostic. Measurement is not: running tests, collecting coverage and
+mutating code need each language's tools. An **adapter** is a directory `adapters/<language>/` that
+wraps those tools behind one contract, so the agent reads the same JSON whatever the stack.
+
+| Adapter | Status | Tools |
+|---|---|---|
+| [`python/`](python/) | working | pytest, coverage.py, Cosmic Ray |
+| [`javascript/`](javascript/) | working (Vitest) | Vitest, V8 coverage, Stryker |
+| `java/` | planned | JUnit, JaCoCo, PIT |
+| `go/` | planned | `go test -cover`, go-mutesting |
+
+## Contract
+
+Each adapter provides two executables, run from the repository being tested. Both print **one JSON
+document on stdout** and send logs to stderr. The target project is never modified: adapters work on a
+temporary copy, or on the sandbox copy a mutation tool makes itself, because mutation rewrites source
+files in place. Executables are named `gates` and `smells` in the language's own idiom
+(`gates.py`, `gates.mjs`).
+
+### `gates` — baseline, coverage, mutation
+
+Inputs: the target source file, the test file, and optional flags (`--skip-mutation`,
+`--time-budget <seconds>`, `--project-root <dir>`).
+
+```json
+{
+  "language": "python",
+  "target": "src/pricing.py",
+  "tests": "tests/test_pricing.py",
+  "baseline": {"passed": true, "tests": 12, "failed": [], "output_tail": ""},
+  "coverage": {
+    "line": 0.91,
+    "branch": 0.80,
+    "uncovered_lines": [42, 43],
+    "missing_branches": [[17, 20]]
+  },
+  "mutation": {
+    "score": 0.74,
+    "total": 58,
+    "killed": 43,
+    "survived": 15,
+    "sampled": false,
+    "survivors": [
+      {"key": "pricing:ReplaceComparisonOperator_Eq_Gt:0:17", "operator": "ReplaceComparisonOperator_Eq_Gt",
+       "line": 17, "diff": "--- ...\n+++ ..."}
+    ]
+  },
+  "seconds": 41.3
+}
+```
+
+Rules:
+
+- `missing_branches` holds adapter-specific location pairs; see each adapter's README.
+- Fractions are in [0, 1]. `mutation.score = killed / total` where timeouts count as killed.
+- If the baseline fails, `coverage` and `mutation` are `null`: a red suite is not measured.
+- A mutant `key` is stable across runs while the source is unchanged (module, operator, position) so the
+  agent can track the same survivor between iterations.
+- If a mutation tool cannot be trusted in the installed environment (missing, or a known incompatible
+  version), return `"mutation": {"error": "<reason>"}` rather than numbers. A wrong score is worse than none.
+- `mutation.sampled: true` when the time budget forced a seeded subset; the report must say so.
+
+### `smells` — mechanical first pass over a suite
+
+Input: a test file or directory. Output:
+
+```json
+{"language": "python", "findings": [
+  {"smell": "conditional-logic", "test": "test_deposits", "line": 12, "detail": "for loop in test body"}
+]}
+```
+
+Smell identifiers match the catalog in `skills/test-smells/SKILL.md`. An adapter reports only what it can
+detect reliably; the skill covers the rest by review.
+
+## Adding a language
+
+1. Create `adapters/<lang>/` with `gates` and `smells` honoring the contract above.
+2. Add a `requirements`/setup note stating the exact tool versions you validated against.
+3. Detect missing tools and exit with a clear message and a non-zero code, never a stack trace.
+4. Add a toy target under `examples/` with a known planted defect.
