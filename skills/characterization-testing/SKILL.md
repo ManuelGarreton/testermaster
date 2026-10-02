@@ -29,6 +29,16 @@ apart: tests are derived from an **inferred spec**, not copied from the branches
 
    Each smell has: `id`, `severity` (low | medium | high), `location`, `reasoning`. **Never pin a smell
    with an assert**: doing so freezes a probable bug into the suite.
+
+   Close each smell in exactly one state: **confirmed** (the code and the most plausible intent clearly
+   disagree), **ruled out** (you can name the evidence of intent: a doc, a caller, a comment, a sibling
+   rule that fixes the meaning), or **open** (plausible, neither confirmed nor ruled out). Open smells
+   stay in the report; do not drop one because it is uncomfortable.
+
+   Severity is a conclusion, set after the smell is verified, and rated on what you can show:
+   *high* = a wrong result on a main path, or one involving money, security or data loss;
+   *medium* = wrong at a boundary or for a rare input; *low* = ambiguity or inconsistency without a
+   demonstrated wrong result. Rate the weakness you can show, not the worst case you can imagine.
 5. State plainly in the final report that these are characterization tests: green means "behavior
    unchanged", not "behavior correct".
 

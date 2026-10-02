@@ -14,7 +14,9 @@ types. If there is no relevant input domain (a constant, a parameterless getter)
 ## Procedure
 
 1. For each input in the spec, list the **valid** classes according to the business rules.
-2. Add **invalid** classes even if the spec is silent: out of range, wrong type, null/none, empty. If the
+2. Consult `references/edge-classes.md` for classes people forget (whitespace-only text, leap days,
+   duplicates, oversized files…) and keep the ones the unit can plausibly receive.
+   Add **invalid** classes even if the spec is silent: out of range, wrong type, null/none, empty. If the
    code mishandles them, pin the observed behavior (exception or otherwise) only when the spec declares it
    as intent; otherwise assert nothing.
 3. Pick one representative per class and say why it is typical. Not a boundary: boundaries belong to

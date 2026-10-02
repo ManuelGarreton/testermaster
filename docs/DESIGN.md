@@ -15,6 +15,31 @@
 5. **Spec smells are reported, never asserted.** Pinning a probable defect makes the suite defend it.
 6. **Never touch the target.** Mutation rewrites sources in place; adapters work on a temporary copy.
 
+7. **Claims are verified independently.** A model that checks its own conclusion tends to confirm it. The
+   claims that reach the report (spec smells, equivalent-mutant declarations) are sent to a separate agent
+   that sees only the claim and the code, and each ends in `confirmed`, `refuted` or `inconclusive`, never
+   in a quiet drop.
+8. **Tests earn their place.** An added test stays only if it passes stably and either adds measurable
+   evidence (a newly covered branch, a newly killed mutant) or cites a spec rule.
+9. **Open is a result.** Survivors, spec smells and unreproduced defects close as confirmed, ruled out
+   with a named reason, or open. Open items are listed, not tidied away.
+
+## Evidence behind these choices
+
+- Meta reported that its LLM test-improvement tool keeps a generated test only if it builds, passes
+  reliably and measurably raises coverage (TestGen-LLM, FSE 2024 companion), and that its mutation-guided
+  follow-up (ACH, FSE 2025) would have discarded about half of the tests a line-coverage-only approach
+  accepted. That motivates the stability and value gates.
+- Studies of LLM-written unit tests find recurring smells, notably assertion roulette and magic numbers,
+  strongly influenced by the prompting strategy ("Test Smells in LLM-Generated Unit Tests", arXiv
+  2410.10628). A generated test that compiles and passes says little about its quality, hence the audit step.
+- LLMs predict code coverage only partially: the best plan-based prompting reported 55% exact matches
+  (Dhulipala et al., FORGE 2024). Hence the rule that every number comes from an adapter.
+- The same model that writes code often writes tests that share its errors, which is why the spec is
+  inferred first and why claims are verified by a separate context.
+
+See [RELATED_WORK.md](RELATED_WORK.md) for the projects reviewed and what was taken from each.
+
 ## Components and boundaries
 
 ```
@@ -63,5 +88,14 @@ a smell fix safe.
 ## Roadmap
 
 1. Adapters for Java (JUnit, JaCoCo, PIT) and Go; a Jest runner and TypeScript smells for JavaScript.
-2. Property-based testing skill and metamorphic relations, for units where examples are weak.
+   Mutation back-ends worth wrapping: PIT (JVM), mutmut (Python), cargo-mutants (Rust), Stryker (JS, .NET).
+2. A dedicated property-based testing skill and metamorphic relations. `fuzz-testing` already uses
+   properties as oracles, but only for robustness-style generation; a full skill would cover shrinking
+   strategies and generators for rich types.
 3. Golden-file adapter tests so the JSON contract cannot drift silently.
+4. An `evals/` benchmark: repositories with planted defects, measuring with and without the plugin how many
+   defects the generated suite detects.
+5. Skills for end-to-end and UI tests (stable locators, waiting, flaky triage), accessibility and
+   performance checks, and per-framework idiom references.
+6. An adversarial suite reviewer: independent personas that try to break the code while keeping the
+   generated tests green.

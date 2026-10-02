@@ -1,7 +1,7 @@
 {
   "name": "testermaster",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Spec-first test generation: infer a specification, derive tests with classic black-box techniques, measure with coverage and mutation testing, and audit test smells. Language-agnostic skills with per-language measurement adapters.",
   "license": "Apache-2.0",
-  "keywords": ["testing", "mutation-testing", "test-design", "test-smells", "boundary-value-analysis", "equivalence-partitioning"]
+  "keywords": ["testing", "mutation-testing", "test-design", "test-smells", "boundary-value-analysis", "equivalence-partitioning", "fuzzing", "test-doubles", "coverage", "static-analysis", "property-based-testing", "diff-testing", "api-testing"]
 }

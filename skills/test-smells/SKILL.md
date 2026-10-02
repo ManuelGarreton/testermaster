@@ -22,7 +22,7 @@ a hit means "review this", not "this is wrong". Apply the catalog by judgment; a
 | **Test interdependence** | Test needs state another test left, or a specific order | Breaks under reordering or parallel runs | Build all state inside the test or a fresh fixture |
 | **Eager test** | One test exercises many unrelated behaviors | A failure is ambiguous; names lie | Split by behavior |
 | **Mystery guest** | Depends on a file, env var or database row not visible in the test | Cannot be understood or reproduced locally | Create the resource in the test or fixture, visibly |
-| **Over-mocking / mocking the unit** | The unit under test, or all of its logic, is replaced by a double | The test verifies the mock | Mock only boundaries (I/O, other services) |
+| **Over-mocking / mocking the unit** | The unit under test, or all of its logic, is replaced by a double | The test verifies the mock | Mock only boundaries (I/O, other services); see `test-doubles` |
 | **Tautological oracle** | Expected value computed with the same logic as the code | Passes whatever the code does | Hand-derived expected values from the spec |
 | **Swallowed failure** | `try/except` or `catch` around the act step with no assertion on the error | Hides real failures | Assert the exception explicitly or let it propagate |
 | **Ignored test** | Skipped or disabled without a reason or an owner | Dead weight, false confidence | Fix, delete, or document the reason |
@@ -44,6 +44,12 @@ a hit means "review this", not "this is wrong". Apply the catalog by judgment; a
 - Inputs and expected values have names; derive the expectation from the spec rule, not from running the code.
 - No clocks, randomness, network or filesystem unless injected or faked.
 - Every test asserts something observable.
+
+## Generated suites need this most
+
+Published studies of LLM-written unit tests find smells such as assertion roulette and magic numbers
+throughout, and show that the prompting strategy changes how many appear. A test that compiles and
+passes says little about its quality. Audit every generated suite, and check these two smells first.
 
 ## Heuristics have false positives
 

@@ -12,13 +12,21 @@ estimate coverage or mutation score; run the gates and read the JSON. If `mutati
 ## The loop
 
 1. **Gate 0, baseline.** The suite must pass on the original code. If it fails, fix or drop the failing
-   test; do not continue measuring a red suite.
+   test; do not continue measuring a red suite. Ask the adapter to repeat the baseline
+   (`--repeat 3`) and read `baseline.stability`: a test whose result changes between identical runs is
+   flaky. Fix its source of nondeterminism or drop it before anything else is measured. A passing
+   repeat is a filter, not proof of determinism. If the adapter reports no stability data, say stability
+   is unmeasured.
 2. **Gate 1, coverage.** Line and branch coverage restricted to the target file. Uncovered lines and
    branches come back with line numbers.
 3. **Gate 2, mutation.** Mutants killed / total. Survivors come back as diff + operator + location.
 4. **Feed back** to yourself: the current suite whole, the uncovered branches, the survivors. Start from the
    current suite; do not rewrite from scratch.
-5. **Keep a champion**: the best green suite so far (by mutation score, tie-break by coverage). Never
+5. **Value gate.** A test added during iteration stays only if it passes stably **and** adds something
+   measurable: a newly covered line or branch, or a mutant killed that the rest of the suite did not kill.
+   Tests derived from a spec rule stay regardless, citing the rule. An extra test that adds nothing
+   measurable and cites no rule is removed: it is cost without evidence.
+6. **Keep a champion**: the best green suite so far (by mutation score, tie-break by coverage). Never
    deliver something worse than the champion.
 
 ## Killing a survivor
@@ -27,9 +35,19 @@ Ask what the **spec** requires at that location. Write the test the spec demande
 rule it covers. Never write an assertion whose only purpose is to discriminate the mutated value: that
 overfits the suite to the mutation tool and produces fragile tests.
 
-A survivor may be **equivalent** (the mutation changes no observable behavior). Declare it with a semantic
-justification (`mutant key` + why no input can tell them apart). Report the score both as measured and
-adjusted for declared equivalents, side by side. The measured score is the one that counts.
+Every survivor ends in exactly one state:
+
+- **killed**: a test now fails on it.
+- **equivalent**: you can complete this sentence with concrete detail: *"No input distinguishes the
+  mutant from the original because `<reason>` at `<file:line>`."* Report the score both as measured and
+  adjusted for declared equivalents, side by side. The measured score is the one that counts.
+- **open**: plausible gap, not killed, and no sentence above. This is a legitimate result. List it in
+  the report. Never convert an open survivor to equivalent to tidy the list.
+
+These do **not** make a mutant equivalent: "it looks harmless", "it is only logging", "the library
+handles it", "another check guards it" (unless that check provably runs first on every path), or "it
+would be hard to test". A claim of equivalence is a candidate for independent verification
+(`agents/claim-verifier`).
 
 ## Reset rule (forget gate)
 
@@ -54,4 +72,6 @@ export the champion. A smaller valid suite beats a larger one cut mid-write.
 - Estimating a mutation score by reading the code.
 - Killing a mutant with an assert on an implementation detail.
 - Declaring a mutant equivalent because it is hard to kill.
+- Keeping tests that add no coverage, kill no mutant and cite no rule.
+- Leaving a flaky test in because it "usually passes".
 - Rewriting the suite from zero each iteration, losing what already worked.

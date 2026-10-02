@@ -4,7 +4,7 @@
  *
  * Usage:
  *   node gates.mjs --target src/pricing.js --tests src/pricing.test.js \
- *       [--project-root .] [--skip-mutation] [--time-budget 120]
+ *       [--project-root .] [--skip-mutation] [--time-budget 120] [--repeat 3]
  *
  * Runs Vitest (baseline + V8 coverage) and Stryker (mutation) from the project that owns the target.
  * Those tools must be installed in that project (see adapters/javascript/README.md).
@@ -161,6 +161,29 @@ async function baselineAndCoverage({ root, vitest, wrapper, testRel, targetRel, 
   return { baseline, coverage };
 }
 
+/** Re-run the baseline `runs - 1` more times (the first run already passed) to detect flaky tests. */
+async function stability({ root, vitest, wrapper, testRel, tmp, timeoutMs, deadlineMs }, runs) {
+  const outcomes = [true];
+  let failed = [];
+  for (let i = 1; i < runs && Date.now() < deadlineMs; i++) {
+    const jsonOut = path.join(tmp, `repeat-${i}.json`);
+    await run([binPath(vitest, "vitest"), "run", testRel, "--config", wrapper, "--reporter=json",
+      `--outputFile=${jsonOut}`], { cwd: root, timeoutMs });
+    let ok = false;
+    const names = [];
+    try {
+      const report = JSON.parse(fs.readFileSync(jsonOut, "utf8"));
+      for (const suite of report.testResults ?? [])
+        for (const t of suite.assertionResults ?? []) if (t.status === "failed") names.push(t.fullName);
+      ok = report.success === true && names.length === 0;
+    } catch {}
+    outcomes.push(ok);
+    if (!ok) failed = names;
+  }
+  const passes = outcomes.filter(Boolean).length;
+  return { runs: outcomes.length, passes, stable: passes === outcomes.length, failed };
+}
+
 // ------------------------------------------------------------------- mutation
 
 function renderDiff(src, loc, replacement) {
@@ -231,6 +254,7 @@ const { values: a } = parseArgs({
   options: {
     target: { type: "string" }, tests: { type: "string" }, "project-root": { type: "string" },
     "skip-mutation": { type: "boolean", default: false }, "time-budget": { type: "string", default: "120" },
+    repeat: { type: "string", default: "1" },
   },
 });
 if (!a.target || !a.tests) fail("--target and --tests are required");
@@ -261,6 +285,18 @@ try {
   const bc = await baselineAndCoverage({ root, vitest, wrapper, testRel: fwd(rel(testsAbs)),
     targetRel: rel(targetAbs), targetAbs, tmp, timeoutMs: Math.max(30, budget / 2) * 1000 });
   const baseSecs = (Date.now() - b0) / 1000;
+  const repeat = Math.max(1, parseInt(a.repeat, 10) || 1);
+  if (bc.baseline.passed && repeat > 1) {
+    const st = await stability({ root, vitest, wrapper, testRel: fwd(rel(testsAbs)), tmp,
+      timeoutMs: Math.max(30, budget / 2) * 1000, deadlineMs: t0 + (budget / 4) * 1000 }, repeat);
+    bc.baseline.stability = st;
+    log(`stability runs=${st.runs} passes=${st.passes} stable=${st.stable}`);
+    if (!st.stable) {  // a flaky suite is not measured, like a red one
+      bc.baseline.passed = false;
+      bc.baseline.failed = st.failed;
+      bc.coverage = null;
+    }
+  }
   Object.assign(result, bc);
   log(`baseline passed=${bc.baseline.passed} in ${baseSecs.toFixed(1)}s`);
   if (bc.coverage) log(`coverage line=${bc.coverage.line} branch=${bc.coverage.branch}`);

@@ -73,6 +73,22 @@ def baseline(tests: Path, cwd: Path, env: dict, timeout: float) -> dict:
     return {"passed": rc == 0, "tests": tests_n, "failed": failed, "output_tail": "\n".join(out.splitlines()[-25:])}
 
 
+def stability(first: dict, tests: Path, cwd: Path, env: dict, timeout: float, runs: int, deadline: float) -> dict:
+    """Repeat the baseline to detect flaky tests. `first` is the already-run baseline (it passed).
+
+    Stops early when `deadline` (a time.perf_counter() value) is reached and reports the runs actually done.
+    """
+    outcomes, failed = [True], []
+    for _ in range(runs - 1):
+        if time.perf_counter() >= deadline:
+            break
+        again = baseline(tests, cwd, env, timeout)
+        outcomes.append(again["passed"])
+        if not again["passed"]:
+            failed = again["failed"]
+    return {"runs": len(outcomes), "passes": sum(outcomes), "stable": all(outcomes), "failed": failed}
+
+
 def coverage(target: Path, tests: Path, cwd: Path, env: dict, timeout: float) -> dict:
     data = cwd / ".cov_data"
     env = dict(env, COVERAGE_FILE=str(data))
@@ -154,6 +170,8 @@ def main() -> int:
     ap.add_argument("--project-root", default=None, help="default: directory of the target")
     ap.add_argument("--skip-mutation", action="store_true")
     ap.add_argument("--time-budget", type=float, default=120.0, help="seconds for the whole run")
+    ap.add_argument("--repeat", type=int, default=1,
+                    help="run the baseline N times to detect flaky tests (reports baseline.stability)")
     args = ap.parse_args()
 
     miss = missing_tools()
@@ -183,6 +201,14 @@ def main() -> int:
         result["baseline"] = baseline(tests, ws, env, max(10.0, args.time_budget / 3))
         base_secs = time.perf_counter() - b0
         log(f"baseline passed={result['baseline']['passed']} in {base_secs:.1f}s")
+        if result["baseline"]["passed"] and args.repeat > 1:
+            st = stability(result["baseline"], tests, ws, env, max(10.0, args.time_budget / 3), args.repeat,
+                           t0 + args.time_budget / 4)
+            result["baseline"]["stability"] = st
+            log(f"stability runs={st['runs']} passes={st['passes']} stable={st['stable']}")
+            if not st["stable"]:  # a flaky suite is not measured, like a red one
+                result["baseline"]["passed"] = False
+                result["baseline"]["failed"] = st["failed"]
 
         if result["baseline"]["passed"]:
             left = lambda: args.time_budget - (time.perf_counter() - t0)  # noqa: E731

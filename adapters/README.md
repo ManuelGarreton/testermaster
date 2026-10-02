@@ -22,14 +22,15 @@ files in place. Executables are named `gates` and `smells` in the language's own
 ### `gates` — baseline, coverage, mutation
 
 Inputs: the target source file, the test file, and optional flags (`--skip-mutation`,
-`--time-budget <seconds>`, `--project-root <dir>`).
+`--time-budget <seconds>`, `--project-root <dir>`, `--repeat <n>`).
 
 ```json
 {
   "language": "python",
   "target": "src/pricing.py",
   "tests": "tests/test_pricing.py",
-  "baseline": {"passed": true, "tests": 12, "failed": [], "output_tail": ""},
+  "baseline": {"passed": true, "tests": 12, "failed": [], "output_tail": "",
+               "stability": {"runs": 3, "passes": 3, "stable": true, "failed": []}},
   "coverage": {
     "line": 0.91,
     "branch": 0.80,
@@ -56,6 +57,12 @@ Rules:
 - `missing_branches` holds adapter-specific location pairs; see each adapter's README.
 - Fractions are in [0, 1]. `mutation.score = killed / total` where timeouts count as killed.
 - If the baseline fails, `coverage` and `mutation` are `null`: a red suite is not measured.
+- `--repeat n` runs the baseline `n` times and adds `baseline.stability`. If any run differs, the suite is
+  **flaky**: `baseline.passed` becomes `false` and nothing else is measured. `runs` may be lower than
+  requested when the time budget ran out. Without `--repeat`, `stability` is absent and the agent must
+  say stability is unmeasured. Passing every repeat does not prove determinism: a test that fails 1 run
+  in 20 can pass 3 repeats. Treat `--repeat` as a filter, and remove sources of nondeterminism
+  (see `test-smells`) instead of relying on it.
 - A mutant `key` is stable across runs while the source is unchanged (module, operator, position) so the
   agent can track the same survivor between iterations.
 - If a mutation tool cannot be trusted in the installed environment (missing, or a known incompatible
