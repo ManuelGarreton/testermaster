@@ -1,0 +1,65 @@
+{
+ "file": "src/rate-limiter.ts",
+ "bugs": [
+  {
+   "id": "window-edge",
+   "find": "s.hits = s.hits.filter((h) => h > t - windowMs)",
+   "replace": "s.hits = s.hits.filter((h) => h >= t - windowMs)",
+   "desc": "a request exactly windowMs ago still counts"
+  },
+  {
+   "id": "remaining-off-by-one",
+   "find": "remaining: limit - s.hits.length, retryAfterMs: 0, blocked: false",
+   "replace": "remaining: limit - s.hits.length + 1, retryAfterMs: 0, blocked: false",
+   "desc": "remaining is one too high"
+  },
+  {
+   "id": "retry-from-newest",
+   "find": "const oldest = s.hits[0]",
+   "replace": "const oldest = s.hits[s.hits.length - 1]",
+   "desc": "retryAfter counts from the newest hit"
+  },
+  {
+   "id": "strike-threshold",
+   "find": "if (s.denials >= strikes) {",
+   "replace": "if (s.denials > strikes) {",
+   "desc": "one extra denial is needed before blocking"
+  },
+  {
+   "id": "denials-never-reset",
+   "find": "      s.hits.push(t)\n      s.denials = 0\n",
+   "replace": "      s.hits.push(t)\n",
+   "desc": "an allowed request does not reset the denial counter"
+  },
+  {
+   "id": "block-edge",
+   "find": "if (t < s.blockedUntil) {",
+   "replace": "if (t <= s.blockedUntil) {",
+   "desc": "still blocked at the exact unblock instant"
+  },
+  {
+   "id": "shared-state",
+   "find": "let s = keys.get(key)",
+   "replace": "let s = keys.get(key) ?? keys.values().next().value",
+   "desc": "a new key inherits the first key's state"
+  },
+  {
+   "id": "reset-keeps-block",
+   "find": "    keys.delete(key)\n  }\n\n  /** Drops",
+   "replace": "    const s = keys.get(key)\n    if (s) s.hits = []\n  }\n\n  /** Drops",
+   "desc": "reset leaves the penalty box in place"
+  },
+  {
+   "id": "sweep-drops-blocked",
+   "find": "s.denials === 0 && t >= s.blockedUntil",
+   "replace": "s.denials === 0",
+   "desc": "sweep forgets keys that are still blocked"
+  },
+  {
+   "id": "denial-extends-window",
+   "find": "    s.denials += 1\n",
+   "replace": "    s.denials += 1\n    s.hits.push(t)\n",
+   "desc": "a denied request is recorded as a hit"
+  }
+ ]
+}

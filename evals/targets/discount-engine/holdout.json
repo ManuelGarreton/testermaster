@@ -1,0 +1,65 @@
+{
+ "file": "src/discount-engine.ts",
+ "bugs": [
+  {
+   "id": "cap-share",
+   "find": "const MAX_DISCOUNT_SHARE_PERCENT = 50",
+   "replace": "const MAX_DISCOUNT_SHARE_PERCENT = 60",
+   "desc": "discount cap is 60 percent"
+  },
+  {
+   "id": "expiry-boundary",
+   "find": "coupon.expiresAt <= ctx.now",
+   "replace": "coupon.expiresAt < ctx.now",
+   "desc": "a coupon expiring exactly now is still valid"
+  },
+  {
+   "id": "percent-rounding",
+   "find": "Math.floor((available * coupon.value) / 100)",
+   "replace": "Math.round((available * coupon.value) / 100)",
+   "desc": "percent discount rounds instead of flooring"
+  },
+  {
+   "id": "minimum-on-subtotal",
+   "find": "eligible < coupon.minSubtotalCents",
+   "replace": "subtotalCents < coupon.minSubtotalCents",
+   "desc": "minimum is checked against the whole subtotal, not the eligible items"
+  },
+  {
+   "id": "tax-on-shipping",
+   "find": "const taxable = subtotalCents - discountCents",
+   "replace": "const taxable = subtotalCents - discountCents + shippingCents",
+   "desc": "tax is charged on shipping"
+  },
+  {
+   "id": "tax-floor",
+   "find": "(taxable * ctx.taxBps + 5000) / 10000",
+   "replace": "(taxable * ctx.taxBps) / 10000",
+   "desc": "tax rounds down instead of half up"
+  },
+  {
+   "id": "best-is-smallest",
+   "find": "> discountFor(best.coupon, best.eligible)",
+   "replace": "< discountFor(best.coupon, best.eligible)",
+   "desc": "the smallest non-stackable coupon wins"
+  },
+  {
+   "id": "duplicates-counted",
+   "find": "if (seen.has(coupon.code)) {",
+   "replace": "if (false) {",
+   "desc": "duplicate codes apply twice"
+  },
+  {
+   "id": "fixed-uncapped",
+   "find": "Math.min(coupon.value, available)",
+   "replace": "coupon.value",
+   "desc": "a fixed coupon can exceed what is eligible"
+  },
+  {
+   "id": "stack-on-full",
+   "find": "const left = Math.max(0, (remaining.get(v.coupon) as number) - used)",
+   "replace": "const left = (remaining.get(v.coupon) as number)",
+   "desc": "stackable coupons ignore earlier discounts"
+  }
+ ]
+}

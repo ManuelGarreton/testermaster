@@ -1,0 +1,65 @@
+{
+ "file": "src/query-parser.ts",
+ "bugs": [
+  {
+   "id": "implicit-and-is-or",
+   "find": "if (startsOperand(tokens[p])) { left = { type: \"and\", left, right: parseNot() }; continue }",
+   "replace": "if (startsOperand(tokens[p])) { left = { type: \"or\", left, right: parseNot() }; continue }",
+   "desc": "adjacent terms mean OR instead of AND"
+  },
+  {
+   "id": "gte-is-gt",
+   "find": "node.op === \">=\" ? n >= w",
+   "replace": "node.op === \">=\" ? n > w",
+   "desc": ">= behaves like >"
+  },
+  {
+   "id": "lte-is-lt",
+   "find": ": n <= w",
+   "replace": ": n < w",
+   "desc": "<= behaves like <"
+  },
+  {
+   "id": "eq-case-sensitive",
+   "find": "const want = String(node.value).toLowerCase()",
+   "replace": "const want = String(node.value)",
+   "desc": "field:value becomes case-sensitive"
+  },
+  {
+   "id": "double-not",
+   "find": "if (tokens[p]?.kind === \"not\") { p++; return { type: \"not\", child: parseNot() } }",
+   "replace": "if (tokens[p]?.kind === \"not\") { p++; return { type: \"not\", child: parseAtom() } }",
+   "desc": "NOT NOT x no longer parses"
+  },
+  {
+   "id": "missing-paren-accepted",
+   "find": "if (tokens[p]?.kind !== \"rparen\") throw new ParseError(\"missing )\"",
+   "replace": "if (false) throw new ParseError(\"missing )\"",
+   "desc": "an unclosed ( is accepted"
+  },
+  {
+   "id": "escape-lost",
+   "find": "text += input[i + 1]; i += 2; continue",
+   "replace": "text += input[i]; i += 1; continue",
+   "desc": "backslash escapes in strings are not handled"
+  },
+  {
+   "id": "text-skips-arrays",
+   "find": "Array.isArray(v) ? v.some((x) => x.toLowerCase().includes(needle))",
+   "replace": "Array.isArray(v) ? false",
+   "desc": "free text never matches array fields"
+  },
+  {
+   "id": "empty-number",
+   "find": "if (raw === \"\" || Number.isNaN(Number(raw)))",
+   "replace": "if (Number.isNaN(Number(raw)))",
+   "desc": "priority>= with nothing after it parses as 0"
+  },
+  {
+   "id": "print-drops-parens",
+   "find": "return `${wrap(node.left, \"or\")} AND ${wrap(node.right, \"or\")}`",
+   "replace": "return `${print(node.left)} AND ${print(node.right)}`",
+   "desc": "print loses the parentheses around OR inside AND"
+  }
+ ]
+}

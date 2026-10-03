@@ -1,0 +1,65 @@
+{
+ "file": "src/note-permissions.ts",
+ "bugs": [
+  {
+   "id": "editor-edits-any",
+   "find": "  if (note.ownerId === user.id) return true\n  return note.shares.some((s) => s.userId === user.id && s.canEdit)",
+   "replace": "  return true",
+   "desc": "an editor can modify any note they can read"
+  },
+  {
+   "id": "viewer-creates",
+   "find": "if (user.role === \"viewer\") return res(403)\n  const title",
+   "replace": "if (false) return res(403)\n  const title",
+   "desc": "viewers can create notes"
+  },
+  {
+   "id": "suspended-allowed",
+   "find": "if (req.user.suspended) return res(403)",
+   "replace": "if (false) return res(403)",
+   "desc": "suspended accounts are not locked out"
+  },
+  {
+   "id": "share-ignores-canedit",
+   "find": "s.userId === user.id && s.canEdit",
+   "replace": "s.userId === user.id",
+   "desc": "a read-only share allows editing"
+  },
+  {
+   "id": "leak-existence",
+   "find": "if (!canRead(req.user as User, note)) return res(404)",
+   "replace": "if (!canRead(req.user as User, note)) return res(403)",
+   "desc": "an unreadable note answers 403 and reveals it exists"
+  },
+  {
+   "id": "admin-sees-deleted",
+   "find": "if (!note || note.deletedAt !== undefined) return res(404)",
+   "replace": "if (!note || (note.deletedAt !== undefined && (req.user as User).role !== \"admin\")) return res(404)",
+   "desc": "admins can still read soft-deleted notes"
+  },
+  {
+   "id": "mass-assignment",
+   "find": "const updated: Note = {\n    ...note,\n",
+   "replace": "const updated: Note = {\n    ...note,\n    ...(req.payload as Partial<Note>),\n",
+   "desc": "the payload can overwrite ownerId and other fields"
+  },
+  {
+   "id": "admin-cannot-delete",
+   "find": "user.role === \"admin\" || (user.role === \"editor\" && note.ownerId === user.id)",
+   "replace": "(user.role === \"editor\" && note.ownerId === user.id)",
+   "desc": "admins cannot delete other people's notes"
+  },
+  {
+   "id": "editor-deletes-any",
+   "find": "(user.role === \"editor\" && note.ownerId === user.id)",
+   "replace": "user.role === \"editor\"",
+   "desc": "an editor can delete any readable note"
+  },
+  {
+   "id": "delete-does-nothing",
+   "find": "repo.save({ ...note, deletedAt: now })",
+   "replace": "repo.save({ ...note, deletedAt: undefined })",
+   "desc": "delete answers 204 but the note stays"
+  }
+ ]
+}

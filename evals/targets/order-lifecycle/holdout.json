@@ -1,0 +1,65 @@
+{
+ "file": "src/order-lifecycle.ts",
+ "bugs": [
+  {
+   "id": "cancel-window-boundary",
+   "find": "if (event.at - (order.paidAt as number) > CANCEL_WINDOW_MS)",
+   "replace": "if (event.at - (order.paidAt as number) >= CANCEL_WINDOW_MS)",
+   "desc": "cancelling exactly at the window edge is refused"
+  },
+  {
+   "id": "refund-window-boundary",
+   "find": "event.at - (order.deliveredAt as number) > REFUND_WINDOW_MS",
+   "replace": "event.at - (order.deliveredAt as number) >= REFUND_WINDOW_MS",
+   "desc": "refund exactly at the window edge is refused"
+  },
+  {
+   "id": "paid-threshold",
+   "find": "if (paidCents === order.totalCents) return move(order, \"paid\"",
+   "replace": "if (paidCents >= order.totalCents - 100) return move(order, \"paid\"",
+   "desc": "order counts as paid while up to 100 cents are still owed"
+  },
+  {
+   "id": "overpayment-check",
+   "find": "if (event.amountCents > remaining) return fail(\"overpayment\")",
+   "replace": "if (event.amountCents > order.totalCents) return fail(\"overpayment\")",
+   "desc": "overpaying the remainder is accepted"
+  },
+  {
+   "id": "cancel-packed",
+   "find": "if (order.state === \"placed\") return move(order, \"cancelled\", event.at)",
+   "replace": "if (order.state === \"placed\" || order.state === \"packed\") return move(order, \"cancelled\", event.at)",
+   "desc": "a packed order can be cancelled"
+  },
+  {
+   "id": "carrier-blank",
+   "find": "if (!event.carrier || event.carrier.trim() === \"\")",
+   "replace": "if (!event.carrier)",
+   "desc": "a whitespace-only carrier is accepted"
+  },
+  {
+   "id": "refund-exceeds",
+   "find": "if (event.amountCents > refundable) return fail(\"refund-exceeds-paid\")",
+   "replace": "if (event.amountCents >= refundable) return fail(\"refund-exceeds-paid\")",
+   "desc": "refunding exactly the remaining amount is refused"
+  },
+  {
+   "id": "time-travel-cancel",
+   "find": "if (last && event.at < last.at) return fail(\"time-travel\")",
+   "replace": "if (last && event.at < last.at && event.type !== \"cancel\") return fail(\"time-travel\")",
+   "desc": "cancel events may go back in time"
+  },
+  {
+   "id": "full-refund-state",
+   "find": "if (refundedCents === order.paidCents) return move(order, \"refunded\"",
+   "replace": "if (refundedCents === order.totalCents) return move(order, \"refunded\"",
+   "desc": "refunding everything that was paid does not reach refunded when paid < total"
+  },
+  {
+   "id": "input-mutation",
+   "find": "history: [...order.history, { from: order.state, to, at }] },",
+   "replace": "history: (order.history.push({ from: order.state, to, at }), order.history) },",
+   "desc": "the input order's history is mutated"
+  }
+ ]
+}

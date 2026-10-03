@@ -53,6 +53,19 @@ had roughly 5 % precision in a manual sample of 28. Causes: property-test runner
 `try/finally` counted as swallowed failures, branches inside mocks, HTTP status codes as magic numbers. After the
 fixes and a `confidence` field, 27 findings out of 515 are high confidence.
 
+**7. Reruns on harder targets say the same thing.** On three larger production modules (an authentication
+middleware, a subscription cron, a scheduled-message service) the method beat the generic arm by +0.069 mutation
+score on average, almost entirely from one module where the loop lifted 0.716 to 0.891, and found as many
+planted defects overall (+1, 0, −1). On six synthetic public targets (`evals/`) the difference was +0.002 and −2
+planted defects.
+
+**8. Optimizing the mutation score is not the same as finding defects.** On one synthetic target the method had
+the highest mutation score (0.995) and found fewer planted defects (7 of 10) than the generic arm (9 of 10): the
+planted defects were not among the mutants the tool generates. This is why they exist.
+
+**9. The method writes leaner suites.** About 15 % fewer tests with the same detection, in both the synthetic and
+the real targets.
+
 ## Not supported
 
 - **Skills improving suite strength** with a strong model on small modules: no measurable effect.

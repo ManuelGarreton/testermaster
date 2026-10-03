@@ -1,0 +1,65 @@
+{
+ "file": "src/booking.ts",
+ "bugs": [
+  {
+   "id": "buffer-one-sided",
+   "find": "if (clashesWithExisting || clashesWithBuffer) return { ok: false, reason: \"conflict\" }",
+   "replace": "if (clashesWithExisting) return { ok: false, reason: \"conflict\" }",
+   "desc": "the buffer is only enforced after an existing booking"
+  },
+  {
+   "id": "close-inclusive",
+   "find": "request.end > rules.close)",
+   "replace": "request.end >= rules.close)",
+   "desc": "a request ending exactly at closing time is refused"
+  },
+  {
+   "id": "min-length-edge",
+   "find": "length < rules.minLength",
+   "replace": "length <= rules.minLength",
+   "desc": "a request of exactly minLength is too short"
+  },
+  {
+   "id": "max-length-edge",
+   "find": "length > rules.maxLength",
+   "replace": "length >= rules.maxLength",
+   "desc": "a request of exactly maxLength is too long"
+  },
+  {
+   "id": "grid-from-midnight",
+   "find": "(request.start - rules.open) % rules.granularity",
+   "replace": "request.start % rules.granularity",
+   "desc": "the grid is anchored at midnight, not at opening"
+  },
+  {
+   "id": "merge-touching",
+   "find": "cur.start <= last.end",
+   "replace": "cur.start < last.end",
+   "desc": "touching intervals are not merged"
+  },
+  {
+   "id": "merge-unsorted",
+   "find": "const sorted = [...intervals].sort((a, b) => a.start - b.start || a.end - b.end)",
+   "replace": "const sorted = [...intervals]",
+   "desc": "merge assumes sorted input"
+  },
+  {
+   "id": "merge-shrinks",
+   "find": "last.end = Math.max(last.end, cur.end)",
+   "replace": "last.end = cur.end",
+   "desc": "a nested interval shrinks the merged one"
+  },
+  {
+   "id": "slots-end",
+   "find": "start + length <= rules.close",
+   "replace": "start + length < rules.close",
+   "desc": "the last slot ending exactly at closing is missed"
+  },
+  {
+   "id": "covered-double-counts",
+   "find": "return mergeIntervals(intervals).reduce((sum, i) => sum + (i.end - i.start), 0)",
+   "replace": "return intervals.reduce((sum, i) => sum + (i.end - i.start), 0)",
+   "desc": "overlaps are counted twice"
+  }
+ ]
+}
