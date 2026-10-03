@@ -14,7 +14,8 @@ estimate coverage or mutation score; run the gates and read the JSON. If `mutati
 1. **Gate 0, baseline.** The suite must pass on the original code. If it fails, fix or drop the failing
    test; do not continue measuring a red suite. Ask the adapter to repeat the baseline
    (`--repeat 3`) and read `baseline.stability`: a test whose result changes between identical runs is
-   flaky. Fix its source of nondeterminism or drop it before anything else is measured. A passing
+   flaky. Fix its source of nondeterminism or drop it before anything else is measured. The repeats also run in other
+   time zones, so a test that depends on the author's zone fails here instead of on CI. A passing
    repeat is a filter, not proof of determinism. If the adapter reports no stability data, say stability
    is unmeasured.
 2. **Gate 1, coverage.** Line and branch coverage restricted to the target file. Uncovered lines and

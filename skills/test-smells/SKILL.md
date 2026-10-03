@@ -30,7 +30,9 @@ a hit means "review this", not "this is wrong". Apply the catalog by judgment; a
 ## Procedure: audit
 
 1. Run the adapter's `smells` script if one exists for the language (JSON findings with `smell`, `test`,
-   `line`).
+   `line`, and `confidence`). Triage `high` first. Treat `low` as a prompt to glance, not a defect: expected
+   values written as literals, a loop over a data table or `Date.now()` as a base for relative test data are
+   usually fine.
 2. Read the suite with the catalog open and add what the script cannot see (tautological oracle, mystery
    guest, eager test).
 3. For each finding give a verdict: **fix**, **accept** (with reason) or **false positive**.

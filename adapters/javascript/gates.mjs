@@ -48,9 +48,14 @@ function binPath(pkg, binName) {
 }
 
 /** Run a child, killing its whole process tree on timeout. Resolves {code, out}. */
-function run(args, { cwd, timeoutMs }) {
+// Children are started detached (their own process group) so a timeout can kill the whole tree; keep track of
+// them so an interrupted run can do the same instead of orphaning Stryker or Vitest workers.
+const children = new Set();
+
+function run(args, { cwd, timeoutMs, env }) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, args, { cwd, detached: process.platform !== "win32" });
+    const child = spawn(process.execPath, args, { cwd, env: env ?? process.env, detached: process.platform !== "win32" });
+    children.add(child);
     let out = "";
     let timedOut = false;
     child.stdout.on("data", (d) => (out += d));
@@ -68,6 +73,7 @@ function run(args, { cwd, timeoutMs }) {
       kill();
     }, timeoutMs);
     child.on("close", (code) => {
+      children.delete(child);
       clearTimeout(timer);
       resolve({ code: timedOut ? 124 : code, out, timedOut });
     });
@@ -161,14 +167,20 @@ async function baselineAndCoverage({ root, vitest, wrapper, testRel, targetRel, 
   return { baseline, coverage };
 }
 
+// Repeats after the first run use other time zones: a test that only passes in the author's zone is
+// environment-dependent and will fail on CI machines (usually UTC).
+const STABILITY_TIMEZONES = ["UTC", "Pacific/Kiritimati", "America/Los_Angeles"];
+
 /** Re-run the baseline `runs - 1` more times (the first run already passed) to detect flaky tests. */
 async function stability({ root, vitest, wrapper, testRel, tmp, timeoutMs, deadlineMs }, runs) {
   const outcomes = [true];
   let failed = [];
+  let failedIn = null;
   for (let i = 1; i < runs && Date.now() < deadlineMs; i++) {
     const jsonOut = path.join(tmp, `repeat-${i}.json`);
+    const tz = STABILITY_TIMEZONES[(i - 1) % STABILITY_TIMEZONES.length];
     await run([binPath(vitest, "vitest"), "run", testRel, "--config", wrapper, "--reporter=json",
-      `--outputFile=${jsonOut}`], { cwd: root, timeoutMs });
+      `--outputFile=${jsonOut}`], { cwd: root, timeoutMs, env: { ...process.env, TZ: tz } });
     let ok = false;
     const names = [];
     try {
@@ -178,10 +190,13 @@ async function stability({ root, vitest, wrapper, testRel, tmp, timeoutMs, deadl
       ok = report.success === true && names.length === 0;
     } catch {}
     outcomes.push(ok);
-    if (!ok) failed = names;
+    if (!ok && failedIn === null) {
+      failed = names;
+      failedIn = `TZ=${tz}`;
+    }
   }
   const passes = outcomes.filter(Boolean).length;
-  return { runs: outcomes.length, passes, stable: passes === outcomes.length, failed };
+  return { runs: outcomes.length, passes, stable: passes === outcomes.length, failed, failed_in: failedIn };
 }
 
 // ------------------------------------------------------------------- mutation
@@ -279,6 +294,20 @@ if (missing.length) fail(`missing in ${root}: ${missing.join(", ")}. Install: np
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "testermaster-"));
 const wrapper = writeWrapperConfig(root, fwd(rel(testsAbs)));
+// The wrapper config and the Stryker sandbox live inside the project; never leave them behind, even if this
+// process is killed halfway (timeouts, Ctrl-C, an agent giving up).
+const cleanup = () => {
+  for (const c of children) {
+    try {
+      if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(c.pid), "/T", "/F"]);
+      else process.kill(-c.pid, "SIGKILL");
+    } catch {}
+  }
+  try { fs.rmSync(wrapper, { force: true }); } catch {}
+  try { fs.rmSync(path.join(root, ".testermaster-stryker-tmp"), { recursive: true, force: true }); } catch {}
+};
+process.on("exit", cleanup);
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => process.exit(130));
 const result = { language: "javascript", target: a.target, tests: a.tests, baseline: null, coverage: null, mutation: null };
 try {
   const b0 = Date.now();

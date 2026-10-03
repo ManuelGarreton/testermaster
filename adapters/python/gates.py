@@ -73,20 +73,27 @@ def baseline(tests: Path, cwd: Path, env: dict, timeout: float) -> dict:
     return {"passed": rc == 0, "tests": tests_n, "failed": failed, "output_tail": "\n".join(out.splitlines()[-25:])}
 
 
+# Repeats after the first run use other time zones: a test that only passes in the author's zone is
+# environment-dependent and will fail on CI machines (usually UTC).
+STABILITY_TIMEZONES = ["UTC", "Pacific/Kiritimati", "America/Los_Angeles"]
+
+
 def stability(first: dict, tests: Path, cwd: Path, env: dict, timeout: float, runs: int, deadline: float) -> dict:
     """Repeat the baseline to detect flaky tests. `first` is the already-run baseline (it passed).
 
     Stops early when `deadline` (a time.perf_counter() value) is reached and reports the runs actually done.
     """
-    outcomes, failed = [True], []
-    for _ in range(runs - 1):
+    outcomes, failed, failed_in = [True], [], None
+    for i in range(runs - 1):
         if time.perf_counter() >= deadline:
             break
-        again = baseline(tests, cwd, env, timeout)
+        tz = STABILITY_TIMEZONES[i % len(STABILITY_TIMEZONES)]
+        again = baseline(tests, cwd, {**env, "TZ": tz}, timeout)
         outcomes.append(again["passed"])
-        if not again["passed"]:
-            failed = again["failed"]
-    return {"runs": len(outcomes), "passes": sum(outcomes), "stable": all(outcomes), "failed": failed}
+        if not again["passed"] and failed_in is None:
+            failed, failed_in = again["failed"], f"TZ={tz}"
+    return {"runs": len(outcomes), "passes": sum(outcomes), "stable": all(outcomes), "failed": failed,
+            "failed_in": failed_in}
 
 
 def coverage(target: Path, tests: Path, cwd: Path, env: dict, timeout: float) -> dict:

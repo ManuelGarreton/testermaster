@@ -32,6 +32,13 @@ source file ──▶ inferred spec ──▶ router ──▶ techniques ──
 
 The numbers always come from the adapter, never from the model's estimate.
 
+## Evidence
+
+Measured on real production code, not only on the bundled examples. Honest summary: **most of the gain comes
+from the measurement loop** (adapter + mutation feedback), not from the skills; the skills help a weaker model
+more than a strong one; independent claim verification was right 12 times out of 12; and several skills have not
+been evaluated yet. Numbers, setup and limits in [docs/EVIDENCE.md](docs/EVIDENCE.md).
+
 ## Install
 
 ```bash

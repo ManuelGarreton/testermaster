@@ -58,7 +58,9 @@ Rules:
 - Fractions are in [0, 1]. `mutation.score = killed / total` where timeouts count as killed.
 - If the baseline fails, `coverage` and `mutation` are `null`: a red suite is not measured.
 - `--repeat n` runs the baseline `n` times and adds `baseline.stability`. If any run differs, the suite is
-  **flaky**: `baseline.passed` becomes `false` and nothing else is measured. `runs` may be lower than
+  **flaky**: `baseline.passed` becomes `false` and nothing else is measured. Runs after the first use other
+  time zones (`UTC`, `Pacific/Kiritimati`, `America/Los_Angeles`), so a test that only passes in the author's
+  zone is caught; `stability.failed_in` names the zone that broke it. `runs` may be lower than
   requested when the time budget ran out. Without `--repeat`, `stability` is absent and the agent must
   say stability is unmeasured. Passing every repeat does not prove determinism: a test that fails 1 run
   in 20 can pass 3 repeats. Treat `--repeat` as a filter, and remove sources of nondeterminism
@@ -75,11 +77,13 @@ Input: a test file or directory. Output:
 
 ```json
 {"language": "python", "findings": [
-  {"smell": "conditional-logic", "test": "test_deposits", "line": 12, "detail": "for loop in test body"}
+  {"smell": "conditional-logic", "test": "test_deposits", "line": 12, "detail": "for loop in test body", "confidence": "low"}
 ]}
 ```
 
-Smell identifiers match the catalog in `skills/test-smells/SKILL.md`. An adapter reports only what it can
+Smell identifiers match the catalog in `skills/test-smells/SKILL.md`. `confidence` (`high` or `low`, optional) says
+how often the pattern is a real problem; `low` hits are listed for completeness and triaged last. On a 100-file
+real suite, an early version without it produced mostly noise, so adapters should set it. An adapter reports only what it can
 detect reliably; the skill covers the rest by review.
 
 ## Adding a language

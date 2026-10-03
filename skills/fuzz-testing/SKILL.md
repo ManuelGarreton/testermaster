@@ -43,12 +43,14 @@ better fit; fuzzing here aims at robustness and at reaching branches.
 4. **Design the fitness** (search-based) to be *graded*: `0` means the branch is reached, and values
    shrink as the candidate gets closer. `a == b` → `|a - b|`. `a < b` → `max(0, a - b + 1)`. A conjunction
    adds the distances of its parts. A yes/no fitness gives the search no slope and degrades it to random.
-5. **Make it deterministic and bounded.** Seeded generator with the seed written in the test, a fixed
+5. **Use the project's tooling if it has any** (a property-testing library can generate and shrink inputs
+   for you; check the manifest and resolvable packages first). Otherwise a small seeded generator is enough.
+6. **Make it deterministic and bounded.** Seeded generator with the seed written in the test, a fixed
    iteration budget, no clock or network. A failure message prints the seed and the offending input.
-6. **Shrink and promote.** Reduce a failing input by removing pieces while it still fails, then keep it
+7. **Shrink and promote.** Reduce a failing input by removing pieces while it still fails, then keep it
    as an ordinary regression test named after the spec rule it protects. Decide what it is: the code
    violating a rule (a defect), or the spec saying nothing (a **spec smell**, reported and never pinned).
-7. **Measure the value.** Run it through the gates. If it adds no coverage and kills no mutant, drop it:
+8. **Measure the value.** Run it through the gates. If it adds no coverage and kills no mutant, drop it:
    a fuzz test that changes nothing is cost without evidence.
 
 ## Rationale format

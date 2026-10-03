@@ -45,8 +45,12 @@ the missing seam as a testability finding (the target is never edited) and test 
    examples, and the library's shrunk counterexample printed on failure.
 6. **Promote counterexamples.** Copy each shrunk failing input into an ordinary regression test named
    after the rule (`bug-fix-testing`).
-7. **Dependencies are the user's call.** If the project has no property-testing library, offer one once,
-   naming the property you would write, and accept either answer.
+7. **Check what is installed before hand-rolling anything.** Look in the package manifest, the lockfile and
+   the `node_modules`/site-packages that resolve from the project, including parent directories in a
+   monorepo (`fast-check`, `hypothesis`, `jqwik`, `proptest`…). Use the library you find. Writing your own
+   generator because "there is no library" without having looked is a mistake that happened in practice.
+8. **Dependencies are the user's call.** If the project truly has none, offer one once, naming the
+   property you would write, and accept either answer. A small seeded generator is a fine fallback.
 
 ## Rationale format
 

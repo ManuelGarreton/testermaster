@@ -5,8 +5,11 @@
   "type": "module",
   "description": "JavaScript measurement adapter for TesterMaster (Vitest, V8 coverage, Stryker).",
   "license": "Apache-2.0",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
+    "@sveltejs/acorn-typescript": "^1.0.13",
     "acorn": "^8.14.0"
   }
 }
