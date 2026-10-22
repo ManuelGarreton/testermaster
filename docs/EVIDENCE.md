@@ -66,6 +66,12 @@ planted defects were not among the mutants the tool generates. This is why they 
 **9. The method writes leaner suites.** About 15 % fewer tests with the same detection, in both the synthetic and
 the real targets.
 
+**10. Revised loop (suite minimum first, coverage before mutation, per-test pruning, grouped feedback).** Rerun on
+the two synthetic targets with headroom: mutation score unchanged (0.995 and 0.964 against 0.995 and 0.956),
+planted defects unchanged (7/10 and 10/10), and the suites 41 % and 29 % smaller than the previous method's
+(62 against 106 tests, 88 against 124). A leaner suite at equal detection is the only measured effect; one run per
+cell.
+
 ## Not supported
 
 - **Skills improving suite strength** with a strong model on small modules: no measurable effect.

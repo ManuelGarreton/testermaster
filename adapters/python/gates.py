@@ -54,7 +54,7 @@ def have_cosmic_ray() -> bool:
 
 def make_env(ws_root: Path, target_dir: Path) -> dict:
     env = dict(os.environ)
-    paths = [str(target_dir), str(target_dir.parent), str(ws_root)]
+    paths = [str(target_dir), str(target_dir.parent), str(ws_root), str(ws_root.parent)]
     env["PYTHONPATH"] = os.pathsep.join(paths + ([env["PYTHONPATH"]] if env.get("PYTHONPATH") else []))
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env
@@ -195,7 +195,9 @@ def main() -> int:
         return 2
 
     with tempfile.TemporaryDirectory(prefix="testermaster_") as tmp:
-        ws = Path(tmp) / "ws"
+        # Keep the project's own directory name: absolute package imports (`from cards import Card`
+        # inside cards/dealer.py) only resolve if the parent of the package directory is importable.
+        ws = Path(tmp) / "ws" / root_src.name
         shutil.copytree(root_src, ws, ignore=IGNORE)
         target = ws / target_src.relative_to(root_src)
         tests = Path(tmp) / tests_src.name  # outside the mutated tree, like a real test run

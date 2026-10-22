@@ -86,6 +86,10 @@ how often the pattern is a real problem; `low` hits are listed for completeness 
 real suite, an early version without it produced mostly noise, so adapters should set it. An adapter reports only what it can
 detect reliably; the skill covers the rest by review.
 
+Fixtures for regressions live in `adapters/<lang>/fixtures/`. `adapters/python/fixtures/absolute_import`
+is a package whose modules import their siblings by package name; the baseline must pass on it (the
+workspace copy keeps the project directory name, so the package stays importable).
+
 ## Adding a language
 
 1. Create `adapters/<lang>/` with `gates` and `smells` honoring the contract above.

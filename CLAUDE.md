@@ -4,6 +4,11 @@ Public Claude Code plugin for spec-first test generation. See README.md and docs
 
 ## Rules for this repo
 
+- **Commits and pushes are made by the owner, never by Claude.** Do not run `git commit`, `git push` or
+  `git add` here, and do not add `Co-Authored-By` lines. Leave the changes in the working tree, say which
+  files changed, and let the owner commit so the history shows them as the author. This overrides the
+  global "always commit and push" rule for this repo.
+
 - **Public repo.** Nothing copyrighted or course-internal goes in: no text, slides, notebooks, exam or
   assignment material, and no student-project code. Methods are redacted in our own words with our own
   examples. Private source material lives elsewhere and is never linked from here.

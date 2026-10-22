@@ -29,10 +29,15 @@ another tool, and this skill verifies it.
    3. *Bypass review*: try other members of the same input class: neighboring boundary values, another
       encoding, an empty or very long variant, each sibling call site of the changed helper.
    4. *Behavior preserved*: the rest of the suite is green, and legitimate inputs through the same code
-      still work.
+      still work. Record which tests passed **before** the change and compare against that list afterwards:
+      a test that passed and now fails is a regression, even when the target test is green.
    5. *Measured*: the fixed lines are covered and no new survivor appears on them.
-5. **Name the test after the rule**, not the ticket number.
-6. **Do not drop what you cannot reproduce.** Record it as *open* with what was tried. Open is a
+5. **Pin the cause, not the symptom.** A fix that suppresses the visible error (a default that hides a
+   missing key, a catch that swallows the exception) passes a test that only checks the symptom. Add a
+   second input that violates the same rule through a different path; if the fix does not cover it, it
+   treated the symptom.
+6. **Name the test after the rule**, not the ticket number.
+7. **Do not drop what you cannot reproduce.** Record it as *open* with what was tried. Open is a
    legitimate outcome; a quietly closed report is how real defects are missed.
 
 ## Rationale format
@@ -45,4 +50,5 @@ another tool, and this skill verifies it.
 - A reproduction that fails for an unrelated reason.
 - A fix that special-cases the one reported input.
 - Asserting the symptom text instead of the violated rule.
+- Accepting a fix because the one reported input passes, without a second input from the same class.
 - Bundling unrelated cleanup into the fix and the test.
