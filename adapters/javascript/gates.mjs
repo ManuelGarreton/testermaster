@@ -80,6 +80,11 @@ function run(args, { cwd, timeoutMs, env }) {
   });
 }
 
+// Everything written inside the project carries the process id, so runs in the same project (parallel agents)
+// never overwrite or delete each other's files.
+const TEMP_PREFIX = ".testermaster-";
+const STRYKER_TMP = `${TEMP_PREFIX}${process.pid}-stryker-tmp`;
+
 // ------------------------------------------------------- vitest wrapper config
 
 /**
@@ -99,7 +104,7 @@ merged.test = { ...(merged.test || {}), include: [${JSON.stringify(testRel)}], e
 export default merged;
 `
     : `export default { test: { include: [${JSON.stringify(testRel)}] } };\n`;
-  const file = path.join(root, ".testermaster.vitest.config.mjs");
+  const file = path.join(root, `${TEMP_PREFIX}${process.pid}.vitest.config.mjs`);
   fs.writeFileSync(file, body);
   return file;
 }
@@ -220,14 +225,14 @@ async function mutation({ root, stryker, wrapper, targetRel, targetAbs, tmp, bud
     jsonReporter: { fileName: reportFile },
     coverageAnalysis: "perTest",
     timeoutMS: Math.max(5000, Math.round(baseSecs * 5000)),
-    tempDirName: ".testermaster-stryker-tmp",
+    tempDirName: STRYKER_TMP,
     cleanTempDir: true,
     vitest: { configFile: path.basename(wrapper) },
-    ignorePatterns: ["reports", ".testermaster-stryker-tmp"],
+    ignorePatterns: ["reports", `${TEMP_PREFIX}*`, `!${path.basename(wrapper)}`],
   }));
 
   const res = await run([binPath(stryker, "stryker"), "run", cfgFile], { cwd: root, timeoutMs: budgetMs });
-  fs.rmSync(path.join(root, ".testermaster-stryker-tmp"), { recursive: true, force: true });
+  fs.rmSync(path.join(root, STRYKER_TMP), { recursive: true, force: true });
   if (res.timedOut) return { error: "mutation exceeded the time budget; raise --time-budget or target a smaller file" };
   if (!fs.existsSync(reportFile)) return { error: "stryker produced no report:\n" + res.out.slice(-800) };
 
@@ -304,7 +309,7 @@ const cleanup = () => {
     } catch {}
   }
   try { fs.rmSync(wrapper, { force: true }); } catch {}
-  try { fs.rmSync(path.join(root, ".testermaster-stryker-tmp"), { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(path.join(root, STRYKER_TMP), { recursive: true, force: true }); } catch {}
 };
 process.on("exit", cleanup);
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => process.exit(130));

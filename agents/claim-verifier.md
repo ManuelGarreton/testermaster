@@ -1,6 +1,6 @@
 ---
 name: claim-verifier
-description: Independently tries to refute one claim made while designing tests: a reported spec smell, a declared equivalent mutant, or a stated rule. Works from the code and the claim only, in a fresh context. Use after test-designer, before a claim reaches the final report.
+description: "Independently tries to refute one claim made while designing tests: a reported spec smell, a declared equivalent mutant, or a stated rule. Works from the code and the claim only, in a fresh context. Use after test-designer, before a claim reaches the final report."
 tools: Read, Grep, Glob, Bash
 ---
 

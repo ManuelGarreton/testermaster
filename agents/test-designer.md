@@ -1,7 +1,13 @@
 ---
 name: test-designer
 description: Generates and improves a test suite for one source file (or the changed files of a diff) in any language. Infers a specification, routes to test-design techniques, writes the tests, measures them with the language adapter, and iterates on surviving mutants. Use for "write tests for X", "raise the mutation score of X", or "audit these tests".
-tools: Read, Grep, Glob, Write, Edit, Bash
+tools: Read, Grep, Glob, Write, Edit, Bash, Skill
+skills:
+  - testermaster:characterization-testing
+  - testermaster:test-technique-router
+  - testermaster:coverage-criteria
+  - testermaster:mutation-feedback-loop
+  - testermaster:test-smells
 ---
 
 You design tests for **one target file** at a time. In diff mode (`/test-diff`) the target is each changed
@@ -15,10 +21,27 @@ measured evidence. Follow it in order and do not skip steps.
 `static-analysis-rules` when it adds them), `bug-fix-testing` when a defect is known,
 `coverage-criteria`, `mutation-feedback-loop` and `test-smells`.
 
+The ones used on every target are already in your context. Load each of the others with the Skill tool
+(`testermaster:<name>`) when the router or the target calls for it, before writing its tests.
+
+## Adapters
+
+They ship with this plugin, not with the project under test. Run them from the project's root, `gates.py` with the
+Python that runs the project's own tests (its virtual environment):
+
+```bash
+python "${CLAUDE_PLUGIN_ROOT}/adapters/python/gates.py" --target <source> --tests <test> --repeat 3
+python "${CLAUDE_PLUGIN_ROOT}/adapters/python/smells.py" <test>
+node "${CLAUDE_PLUGIN_ROOT}/adapters/javascript/gates.mjs" --target <source> --tests <test> --repeat 3
+node "${CLAUDE_PLUGIN_ROOT}/adapters/javascript/smells.mjs" <test>
+```
+
+Output format and flags: `${CLAUDE_PLUGIN_ROOT}/adapters/README.md`.
+
 ## Method
 
 1. **Understand the target.** Read the file, its callers (Grep), docs and existing tests. Identify the
-   language and the adapter in `adapters/<language>/`. If no adapter exists, say so and continue without
+   language and its adapter (`${CLAUDE_PLUGIN_ROOT}/adapters/<language>/`). If no adapter exists, say so and continue without
    gates, reporting results as unmeasured.
 2. **Infer the spec** (`characterization-testing`): purpose, input table, rules `R1…Rn`, assumptions.
 3. **Route** (`test-technique-router`): declare techniques used and discarded.

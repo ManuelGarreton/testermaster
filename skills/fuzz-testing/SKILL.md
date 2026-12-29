@@ -33,8 +33,7 @@ better fit; fuzzing here aims at robustness and at reaching branches.
    | Situation | Strategy |
    |---|---|
    | No good valid examples; quick robustness pass | **Random**: values drawn from the declared input type. Most are rejected at the first check, so expect shallow reach |
-   | Valid examples exist and the code checks a format | **Mutation-based**: seeds are valid inputs, plus one representative of each class in
-   `equivalence-partitioning/references/edge-classes.md` that the unit can receive. Mutators: delete, insert or replace a character or byte; flip a bit; duplicate or swap a chunk; splice in edge tokens (empty, `0`, `-1`, max integer, very long). Chain few mutations per candidate: too many and every input dies at the first check |
+   | Valid examples exist and the code checks a format | **Mutation-based**: seeds are valid inputs, plus one representative of each class in `${CLAUDE_PLUGIN_ROOT}/skills/equivalence-partitioning/references/edge-classes.md` that the unit can receive. Mutators: delete, insert or replace a character or byte; flip a bit; duplicate or swap a chunk; splice in edge tokens (empty, `0`, `-1`, max integer, very long). Chain few mutations per candidate: too many and every input dies at the first check |
    | A branch condition on numbers is not reached | **Search-based**: score each candidate by its distance to the condition (fitness) and move to better neighbors. Hill climbing with restarts; a genetic algorithm only if the landscape is rugged |
    | The condition is an exact magic value or checksum | None works reliably. Write the case by hand from the spec |
 

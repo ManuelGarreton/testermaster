@@ -5,8 +5,10 @@ Usage:
     python gates.py --target src/pricing.py --tests tests/test_pricing.py \
         [--project-root .] [--skip-mutation] [--time-budget 120]
 
-Prints one JSON document on stdout; logs go to stderr. The project is copied to a temporary
-directory, so mutation never touches the original sources.
+Prints one JSON document on stdout; logs go to stderr. The project root is copied to a temporary
+directory, so mutation never touches the original sources. The suite runs from its own place in that copy, next
+to its conftest.py, helpers and data files. Without --project-root, the root is the directory that contains both
+files, or the closest one above it with a Python project file (pyproject.toml, pytest.ini, ...).
 """
 from __future__ import annotations
 
@@ -21,7 +23,9 @@ import time
 from pathlib import Path
 
 SHARD_TIMEOUT_FLOOR = 5.0
-IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", ".venv", "venv", "node_modules", ".pytest_cache")
+IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".git", ".venv", "venv", "node_modules", ".pytest_cache",
+                                ".tox", ".nox", ".mypy_cache", ".ruff_cache")
+PROJECT_FILES = ("pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg", "setup.py")
 
 
 def log(msg: str) -> None:
@@ -39,13 +43,31 @@ def run(cmd, cwd, env=None, timeout=None):
         return 124, out
 
 
+def installed(module: str) -> bool:
+    return subprocess.run([sys.executable, "-c", f"import {module}"], capture_output=True).returncode == 0
+
+
 def missing_tools() -> list[str]:
-    missing = []
-    for mod in ("pytest", "coverage"):
-        r = subprocess.run([sys.executable, "-c", f"import {mod}"], capture_output=True)
-        if r.returncode:
-            missing.append(mod)
-    return missing
+    return [mod for mod in ("pytest", "coverage") if not installed(mod)]
+
+
+def find_project_root(target: Path, tests: Path) -> Path:
+    common = Path(os.path.commonpath([target.parent, tests.parent]))
+    for folder in (common, *common.parents):
+        if any((folder / name).is_file() for name in PROJECT_FILES):
+            return folder
+    return common
+
+
+def pytest_options() -> list[str]:
+    """Options for every run. The project's own pytest settings apply, except the plugins that would measure
+    coverage a second time or move the tests to processes this script does not measure."""
+    options = ["-q", "-p", "no:cacheprovider"]
+    if installed("pytest_cov"):
+        options.append("--no-cov")
+    if installed("xdist"):
+        options += ["-n", "0"]
+    return options
 
 
 def have_cosmic_ray() -> bool:
@@ -60,9 +82,8 @@ def make_env(ws_root: Path, target_dir: Path) -> dict:
     return env
 
 
-def baseline(tests: Path, cwd: Path, env: dict, timeout: float) -> dict:
-    rc, out = run([sys.executable, "-m", "pytest", str(tests), "-q", "-p", "no:cacheprovider",
-                   "-rf", "--no-header"], cwd, env, timeout)
+def baseline(tests: Path, cwd: Path, env: dict, timeout: float, options: list[str]) -> dict:
+    rc, out = run([sys.executable, "-m", "pytest", str(tests), *options, "-rf", "--no-header"], cwd, env, timeout)
     failed = [ln.split(" ", 2)[1] for ln in out.splitlines() if ln.startswith("FAILED ")]
     tests_n = 0
     for ln in reversed(out.splitlines()):
@@ -78,8 +99,9 @@ def baseline(tests: Path, cwd: Path, env: dict, timeout: float) -> dict:
 STABILITY_TIMEZONES = ["UTC", "Pacific/Kiritimati", "America/Los_Angeles"]
 
 
-def stability(first: dict, tests: Path, cwd: Path, env: dict, timeout: float, runs: int, deadline: float) -> dict:
-    """Repeat the baseline to detect flaky tests. `first` is the already-run baseline (it passed).
+def stability(tests: Path, cwd: Path, env: dict, timeout: float, options: list[str], runs: int,
+              deadline: float) -> dict:
+    """Repeat the baseline to detect flaky tests. The first run already happened, and it passed.
 
     Stops early when `deadline` (a time.perf_counter() value) is reached and reports the runs actually done.
     """
@@ -88,7 +110,7 @@ def stability(first: dict, tests: Path, cwd: Path, env: dict, timeout: float, ru
         if time.perf_counter() >= deadline:
             break
         tz = STABILITY_TIMEZONES[i % len(STABILITY_TIMEZONES)]
-        again = baseline(tests, cwd, {**env, "TZ": tz}, timeout)
+        again = baseline(tests, cwd, {**env, "TZ": tz}, timeout, options)
         outcomes.append(again["passed"])
         if not again["passed"] and failed_in is None:
             failed, failed_in = again["failed"], f"TZ={tz}"
@@ -96,19 +118,22 @@ def stability(first: dict, tests: Path, cwd: Path, env: dict, timeout: float, ru
             "failed_in": failed_in}
 
 
-def coverage(target: Path, tests: Path, cwd: Path, env: dict, timeout: float) -> dict:
+def coverage(target: Path, tests: Path, cwd: Path, env: dict, timeout: float, options: list[str]) -> dict:
     data = cwd / ".cov_data"
     env = dict(env, COVERAGE_FILE=str(data))
-    run([sys.executable, "-m", "coverage", "run", "--branch", f"--include={target}", "-m", "pytest",
-         str(tests), "-q", "-p", "no:cacheprovider"], cwd, env, timeout)
+    _, out = run([sys.executable, "-m", "coverage", "run", "--branch", f"--include={target}", "-m", "pytest",
+                  str(tests), *options], cwd, env, timeout)
+    if not data.exists():  # the project sets `parallel = true`: one data file per process
+        run([sys.executable, "-m", "coverage", "combine"], cwd, env, 60)
     out_json = cwd / "cov.json"
+    out_json.unlink(missing_ok=True)
     run([sys.executable, "-m", "coverage", "json", "-o", str(out_json), f"--include={target}"], cwd, env, 60)
     if not out_json.exists():
-        return {"line": 0.0, "branch": 0.0, "uncovered_lines": [], "missing_branches": []}
+        return {"error": "coverage.py produced no report; the suite may never import the target:\n" + out[-800:]}
     files = json.loads(out_json.read_text()).get("files", {})
     entry = next((v for k, v in files.items() if (cwd / k).resolve() == target.resolve()), None)
     if entry is None:
-        return {"line": 0.0, "branch": 0.0, "uncovered_lines": [], "missing_branches": []}
+        return {"error": "the suite never executed the target file; check that its import resolves to it"}
     s = entry["summary"]
     n_st, n_br = s.get("num_statements", 0), s.get("num_branches", 0)
     line = s.get("covered_lines", 0) / n_st if n_st else 1.0
@@ -118,7 +143,8 @@ def coverage(target: Path, tests: Path, cwd: Path, env: dict, timeout: float) ->
             "missing_branches": entry.get("missing_branches", [])}
 
 
-def mutation(target: Path, tests: Path, cwd: Path, env: dict, budget: float, base_secs: float) -> dict:
+def mutation(target: Path, tests: Path, cwd: Path, env: dict, budget: float, base_secs: float,
+             options: list[str]) -> dict:
     """Run Cosmic Ray on the workspace copy; return the mutation block of the contract."""
     start = time.perf_counter()
     cfg, db = cwd / "cr.toml", cwd / "cr.sqlite"
@@ -128,7 +154,7 @@ def mutation(target: Path, tests: Path, cwd: Path, env: dict, budget: float, bas
         f'module-path = "{target.as_posix()}"\n'
         f"timeout = {per_mutant:.1f}\n"
         "excluded-modules = []\n"
-        f'test-command = "{Path(sys.executable).as_posix()} -m pytest -x -q -p no:cacheprovider '
+        f'test-command = "{Path(sys.executable).as_posix()} -m pytest -x {" ".join(options)} '
         f'{tests.as_posix()}"\n\n[cosmic-ray.distributor]\nname = "local"\n')
     cr = [sys.executable, "-m", "cosmic_ray.cli"]
     rc, out = run(cr + ["init", str(cfg), str(db)], cwd, env, 60)
@@ -141,7 +167,7 @@ def mutation(target: Path, tests: Path, cwd: Path, env: dict, budget: float, bas
     run(cr + ["exec", str(cfg), str(db)], cwd, env, remaining)  # a timeout leaves partial results, which we keep
     rc, dump = run(cr + ["dump", str(db)], cwd, env, 60)
 
-    killed = survived = total = 0
+    killed = survived = total = executed = 0
     survivors = []
     for ln in dump.splitlines():
         try:
@@ -150,6 +176,7 @@ def mutation(target: Path, tests: Path, cwd: Path, env: dict, budget: float, bas
             continue
         if result is None:
             continue  # never executed (budget ran out)
+        executed += 1
         total += 1
         outcome = (result.get("test_outcome") or "").lower()
         worker = (result.get("worker_outcome") or "").lower()
@@ -165,8 +192,14 @@ def mutation(target: Path, tests: Path, cwd: Path, env: dict, budget: float, bas
                               "diff": result.get("diff", "")})
         else:  # incompetent mutant (could not be applied/imported): not counted
             total -= 1
-    scheduled = len([1 for _ in dump.splitlines()])
-    return {"score": round(killed / total, 4) if total else 0.0, "total": total, "killed": killed,
+    scheduled = len(dump.splitlines())
+    if not scheduled:
+        raise RuntimeError("no mutants: the target has no code that Cosmic Ray can change")
+    if not executed:
+        raise RuntimeError(f"the time budget ended before any of the {scheduled} mutants ran; raise --time-budget")
+    if not total:
+        raise RuntimeError(f"none of the {executed} mutants that ran could be evaluated")
+    return {"score": round(killed / total, 4), "total": total, "killed": killed,
             "survived": survived, "sampled": total < scheduled, "survivors": survivors}
 
 
@@ -174,7 +207,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--target", required=True)
     ap.add_argument("--tests", required=True)
-    ap.add_argument("--project-root", default=None, help="default: directory of the target")
+    ap.add_argument("--project-root", default=None,
+                    help="directory to copy and run from; must contain target and tests (default: see above)")
     ap.add_argument("--skip-mutation", action="store_true")
     ap.add_argument("--time-budget", type=float, default=120.0, help="seconds for the whole run")
     ap.add_argument("--repeat", type=int, default=1,
@@ -189,29 +223,35 @@ def main() -> int:
 
     t0 = time.perf_counter()
     target_src, tests_src = Path(args.target).resolve(), Path(args.tests).resolve()
-    root_src = Path(args.project_root).resolve() if args.project_root else target_src.parent
     if not target_src.is_file() or not tests_src.is_file():
         print("error: --target and --tests must be existing files", file=sys.stderr)
+        return 2
+    root_src = Path(args.project_root).resolve() if args.project_root else find_project_root(target_src, tests_src)
+    if root_src not in target_src.parents or root_src not in tests_src.parents:
+        print(f"error: target and tests must live inside the project root {root_src}", file=sys.stderr)
+        return 2
+    if root_src in (Path(root_src.anchor), Path.home()):
+        print(f"error: the project root would be {root_src}, too broad to copy; pass --project-root", file=sys.stderr)
         return 2
 
     with tempfile.TemporaryDirectory(prefix="testermaster_") as tmp:
         # Keep the project's own directory name: absolute package imports (`from cards import Card`
         # inside cards/dealer.py) only resolve if the parent of the package directory is importable.
         ws = Path(tmp) / "ws" / root_src.name
-        shutil.copytree(root_src, ws, ignore=IGNORE)
+        shutil.copytree(root_src, ws, ignore=IGNORE, ignore_dangling_symlinks=True)
         target = ws / target_src.relative_to(root_src)
-        tests = Path(tmp) / tests_src.name  # outside the mutated tree, like a real test run
-        shutil.copy2(tests_src, tests)
+        tests = ws / tests_src.relative_to(root_src)
         env = make_env(ws, target.parent)
+        options = pytest_options()
 
         result = {"language": "python", "target": args.target, "tests": args.tests,
                   "baseline": None, "coverage": None, "mutation": None}
         b0 = time.perf_counter()
-        result["baseline"] = baseline(tests, ws, env, max(10.0, args.time_budget / 3))
+        result["baseline"] = baseline(tests, ws, env, max(10.0, args.time_budget / 3), options)
         base_secs = time.perf_counter() - b0
         log(f"baseline passed={result['baseline']['passed']} in {base_secs:.1f}s")
         if result["baseline"]["passed"] and args.repeat > 1:
-            st = stability(result["baseline"], tests, ws, env, max(10.0, args.time_budget / 3), args.repeat,
+            st = stability(tests, ws, env, max(10.0, args.time_budget / 3), options, args.repeat,
                            t0 + args.time_budget / 4)
             result["baseline"]["stability"] = st
             log(f"stability runs={st['runs']} passes={st['passes']} stable={st['stable']}")
@@ -221,12 +261,14 @@ def main() -> int:
 
         if result["baseline"]["passed"]:
             left = lambda: args.time_budget - (time.perf_counter() - t0)  # noqa: E731
-            result["coverage"] = coverage(target, tests, ws, env, max(10.0, left() / 2))
-            log(f"coverage line={result['coverage']['line']} branch={result['coverage']['branch']}")
+            result["coverage"] = coverage(target, tests, ws, env, max(10.0, left() / 2), options)
+            log("coverage " + " ".join(f"{k}={v}" for k, v in result["coverage"].items()
+                                       if k in ("line", "branch", "error")))
             if not args.skip_mutation:
                 if have_cosmic_ray():
                     try:
-                        result["mutation"] = mutation(target, tests, ws, env, max(5.0, left() - 5), base_secs)
+                        result["mutation"] = mutation(target, tests, ws, env, max(5.0, left() - 5), base_secs,
+                                                      options)
                     except RuntimeError as e:
                         log(str(e))
                         result["mutation"] = {"error": str(e)}

@@ -45,8 +45,8 @@ shapes you care about. It finds problems early and across the whole codebase, bu
    when the rewrite provably keeps the meaning, and verify it twice: the project's suite still passes on
    the rewritten code, and applying the rewrite again changes nothing (idempotent). Test the rewrite's
    inputs and outputs like any rule.
-8. **Connect to TesterMaster.** The `smells` scripts in `adapters/` are exactly this: tree visitors over
-   test files. A new smell check follows this procedure and is added to the catalog in `test-smells`.
+8. **Connect to TesterMaster.** The `smells` scripts in `${CLAUDE_PLUGIN_ROOT}/adapters/` are exactly
+   this: tree visitors over test files. A new smell check follows this procedure and is added to the catalog in `test-smells`.
 
 ## Rationale format
 

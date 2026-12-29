@@ -2,7 +2,9 @@
 """Structural checks for the plugin. Exit 1 on errors, warnings never fail the run.
 
 Errors: bad or missing frontmatter, `name` different from the folder, plugin.json invalid, a skill that the
-README does not list, an agent or command without `description`.
+README does not list, an agent or command without `description`, a path to `adapters/` that would not resolve
+once the plugin is installed, an agent that uses skills it cannot load, frontmatter that a YAML parser would reject or
+read as something other than text, a table row split over two lines.
 Warnings: missing conventional sections, very long skills.
 
 Usage: python3 scripts/validate-skills.py
@@ -52,6 +54,41 @@ for kind in ("agents", "commands"):
         fm = frontmatter(f)
         if fm is None or not fm.get("description"):
             errors.append(f"{kind}/{f.name}: missing frontmatter description")
+
+# An installed plugin runs from the user's project, so a bare `adapters/...` points at the wrong directory.
+# The same goes for one skill naming a file of another.
+PLUGIN_ROOT = "${CLAUDE_PLUGIN_ROOT}/"
+SHIPPED = r"adapters/[\w./<>-]*|(?:skills/)?[\w-]+/references/[\w.-]+"
+for kind in ("agents", "commands", "skills"):
+    for f in sorted((ROOT / kind).rglob("*.md")):
+        text = f.read_text()
+        for m in re.finditer(SHIPPED, text):
+            where = f"{f.relative_to(ROOT)}:{text.count(chr(10), 0, m.start()) + 1}"
+            if not text[:m.start()].endswith(PLUGIN_ROOT):
+                errors.append(f"{where}: `{m.group()}` needs the {PLUGIN_ROOT} prefix")
+            elif "<" not in m.group() and not (ROOT / m.group().rstrip(".")).exists():
+                errors.append(f"{where}: `{m.group()}` does not exist")
+
+        # Quote any value YAML would not read as the plain text it looks like (`a: b`, `[x]`, a trailing comment).
+        head = re.match(r"---\n(.*?)\n---\n", text, re.S)
+        for key, value in re.findall(r"^([\w-]+):[ \t]+(.+)$", head.group(1), re.M) if head else []:
+            if value[0] not in "\"'" and (re.search(r":\s|:$|\s#", value) or value[0] in "[]{}&*!|>%@`,#"):
+                errors.append(f"{f.relative_to(ROOT)}: quote the value of `{key}`, it is not plain YAML text")
+        for n, line in enumerate(text.splitlines(), 1):
+            if line.lstrip().startswith("|") and not line.rstrip().endswith("|"):
+                errors.append(f"{f.relative_to(ROOT)}:{n}: table row continues on the next line")
+
+skill_names = {f.parent.name for f in skills}
+for f in sorted((ROOT / "agents").glob("*.md")):
+    head, body = re.match(r"---\n(.*?)\n---\n(.*)", f.read_text(), re.S).groups()
+    tools = re.search(r"^tools:\s*(.+)$", head, re.M)
+    uses_skills = any(f"`{name}`" in body for name in skill_names)
+    if uses_skills and tools and "Skill" not in re.split(r"[,\s]+", tools.group(1)):
+        errors.append(f"agents/{f.name}: names skills but `tools` does not include Skill")
+    preload = re.search(r"^skills:\n((?:\s+- .+\n?)+)", head, re.M)
+    for name in re.findall(r"- (?:testermaster:)?(\S+)", preload.group(1)) if preload else []:
+        if name not in skill_names:
+            errors.append(f"agents/{f.name}: preloads unknown skill {name}")
 
 try:
     meta = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())

@@ -11,5 +11,4 @@ venv/
 .DS_Store
 node_modules/
 stryker-out/
-.testermaster-stryker-tmp/
-.testermaster.vitest.config.mjs
+.testermaster-*

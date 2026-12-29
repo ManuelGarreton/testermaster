@@ -1,0 +1,5 @@
+# Everything the adapter tests need. The plugins are here to check that their settings in a project do not distort
+# a measurement.
+-r ../adapters/python/requirements.txt
+pytest-cov>=5
+pytest-xdist>=3

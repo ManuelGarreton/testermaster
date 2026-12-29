@@ -5,9 +5,9 @@ description: Improve a generated test suite using coverage gaps and surviving mu
 
 # Mutation feedback loop
 
-The measured numbers come from the language adapter (`adapters/<lang>`), never from the model. Do not
-estimate coverage or mutation score; run the gates and read the JSON. If `mutation` comes back as
-`{"error": ...}`, report mutation as **unmeasured** with the reason; never substitute an estimate.
+The measured numbers come from the language adapter (`${CLAUDE_PLUGIN_ROOT}/adapters/<lang>`), never from
+the model. Do not estimate coverage or mutation score; run the gates and read the JSON. If `mutation`
+or `coverage` comes back as `{"error": ...}`, report it as **unmeasured** with the reason; never substitute an estimate.
 
 ## The loop
 

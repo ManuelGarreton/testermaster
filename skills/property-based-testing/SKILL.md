@@ -34,7 +34,8 @@ the missing seam as a testability finding (the target is never edited) and test 
    instead, or report the unit as a poor candidate.
 3. **Build valid inputs in the generator.** Do not generate anything and filter. Compose generators for
    structured data, bound sizes, and seed the domain with the classes in
-   `equivalence-partitioning/references/edge-classes.md` so edges appear every run, not by luck.
+   `${CLAUDE_PLUGIN_ROOT}/skills/equivalence-partitioning/references/edge-classes.md`
+   so edges appear every run, not by luck.
 4. **Make sure the property asserts something.** Two ways it fails silently:
    - *Tautology*: the expectation recomputes the answer with the same logic as the code
      (`assert add(a, b) == a + b`). A bug both share cannot fail it.

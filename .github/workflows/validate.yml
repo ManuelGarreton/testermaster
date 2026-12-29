@@ -1,11 +1,47 @@
 name: validate
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   structure:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: python3 scripts/validate-skills.py
+
+  # The runners have every tool, so a skipped test means a broken setup, not a missing optional dependency.
+  python-adapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install -r tests/requirements.txt
+      - shell: bash
+        run: |
+          python -m pytest tests/test_python_adapter.py -rs | tee report.txt
+          ! grep SKIPPED report.txt
+
+  javascript-adapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: pip install -r tests/requirements.txt
+      - run: npm ci --prefix adapters/javascript
+      - run: npm ci --prefix examples/fever_classifier_js
+      - shell: bash
+        run: |
+          python -m pytest tests/test_javascript_adapter.py -rs | tee report.txt
+          ! grep SKIPPED report.txt

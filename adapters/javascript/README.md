@@ -5,13 +5,13 @@ Measures Jest-style tests (`it`, `test`, `expect`) with **Vitest** (baseline), *
 
 ## Requirements
 
-Node 20+. The measured tools are installed **in the project under test**, not here:
+Node 20+, or Node 22+ to measure mutation (Stryker 10 refuses older versions). The measured tools are installed **in the project under test**, not here:
 
 ```bash
 npm i -D vitest@^4.1 @vitest/coverage-v8@^4.1 @stryker-mutator/core @stryker-mutator/vitest-runner
 ```
 
-The smell detector needs `acorn`, which this directory carries:
+The smell detector parses with `acorn` (plus a TypeScript plugin). Install both here, once:
 
 ```bash
 cd adapters/javascript && npm install
@@ -34,7 +34,8 @@ node adapters/javascript/smells.mjs src/pricing.test.js
 
 - **Only your test file is measured.** The adapter writes a temporary Vitest config that keeps the
   project's own settings (aliases, plugins, environment) but restricts `include` to the given test file, so
-  the numbers describe that suite and not the whole repo. The file is deleted afterwards.
+  the numbers describe that suite and not the whole repo. The file is deleted afterwards. Its name
+  is unique to each run, so several runs can work on one project at the same time.
 - **Sources are not modified.** Stryker mutates inside its own sandbox copy of the project.
 - **Mutant keys** are `file:mutator:line:column`, stable while the source does not change.
 - **Survivors** include Stryker's `NoCoverage` mutants (no test reaches them); the `status` field tells
@@ -48,6 +49,7 @@ node adapters/javascript/smells.mjs src/pricing.test.js
 ## Limits
 
 - Vitest only. Jest projects need a Jest runner (planned).
-- `smells.mjs` parses plain JavaScript; TypeScript test files exit with a clear error.
+- `smells.mjs` parses JavaScript and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`). JSX inside a `.jsx` or `.js` file
+  is not supported: the run stops with a parse error that names the file.
 - Only the first Vitest config found (`vitest.config.*`, then `vite.config.*`) is merged into the wrapper;
   workspace/projects setups are not handled.

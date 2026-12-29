@@ -67,8 +67,12 @@ Rules:
   (see `test-smells`) instead of relying on it.
 - A mutant `key` is stable across runs while the source is unchanged (module, operator, position) so the
   agent can track the same survivor between iterations.
-- If a mutation tool cannot be trusted in the installed environment (missing, or a known incompatible
-  version), return `"mutation": {"error": "<reason>"}` rather than numbers. A wrong score is worse than none.
+- The suite runs with the support files around it (`conftest.py`, helpers, data) and the project's own test
+  settings. Target and tests must live inside the project root.
+- Whatever could not be measured is an error, never a zero: return `"mutation": {"error": "<reason>"}` or
+  `"coverage": {"error": "<reason>"}` when a tool is missing or incompatible, when the budget ended before
+  any mutant ran, or when the suite never touches the target. A wrong score is worse than none.
+- Runs may overlap in the same project (parallel agents): temporary files need a name unique to each run.
 - `mutation.sampled: true` when the time budget forced a seeded subset; the report must say so.
 
 ### `smells` — mechanical first pass over a suite
@@ -89,6 +93,16 @@ detect reliably; the skill covers the rest by review.
 Fixtures for regressions live in `adapters/<lang>/fixtures/`. `adapters/python/fixtures/absolute_import`
 is a package whose modules import their siblings by package name; the baseline must pass on it (the
 workspace copy keeps the project directory name, so the package stays importable).
+
+The adapters' own tests are in `tests/`. CI runs them on every push. Locally:
+
+```bash
+pip install -r tests/requirements.txt
+npm ci --prefix adapters/javascript && npm ci --prefix examples/fever_classifier_js   # Node 22+
+python -m pytest tests
+```
+
+Without Node 22+ or those installs, the JavaScript tests are skipped.
 
 ## Adding a language
 

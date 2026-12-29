@@ -87,15 +87,13 @@ a smell fix safe.
 
 ## Roadmap
 
-1. Adapters for Java (JUnit, JaCoCo, PIT) and Go; a Jest runner and TypeScript smells for JavaScript.
+1. Adapters for Java (JUnit, JaCoCo, PIT) and Go; a Jest runner for JavaScript.
    Mutation back-ends worth wrapping: PIT (JVM), mutmut (Python), cargo-mutants (Rust), Stryker (JS, .NET).
-2. A dedicated property-based testing skill and metamorphic relations. `fuzz-testing` already uses
-   properties as oracles, but only for robustness-style generation; a full skill would cover shrinking
-   strategies and generators for rich types.
-3. Golden-file adapter tests so the JSON contract cannot drift silently.
-4. An `evals/` benchmark: repositories with planted defects, measuring with and without the plugin how many
-   defects the generated suite detects.
-5. Skills for end-to-end and UI tests (stable locators, waiting, flaky triage), accessibility and
+2. Golden-file adapter tests so the JSON contract cannot drift silently. `tests/` checks behavior, not the
+   whole document.
+3. Harder targets and repeated runs in `evals/`: today it is one run per cell, and several targets are at the
+   ceiling.
+4. Skills for end-to-end and UI tests (stable locators, waiting, flaky triage), accessibility and
    performance checks, and per-framework idiom references.
-6. An adversarial suite reviewer: independent personas that try to break the code while keeping the
+5. An adversarial suite reviewer: independent personas that try to break the code while keeping the
    generated tests green.

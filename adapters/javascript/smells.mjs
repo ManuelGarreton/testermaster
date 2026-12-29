@@ -10,14 +10,28 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { Parser } from "acorn";
+import { fileURLToPath } from "node:url";
+
+/** The parsers are not shipped with an installed plugin: say how to get them instead of printing a stack trace. */
+async function load(name) {
+  try {
+    return await import(name);
+  } catch (e) {
+    if (e.code !== "ERR_MODULE_NOT_FOUND") throw e;
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    process.stderr.write(`error: ${name} is not installed. Install: npm install --prefix "${here}"\n`);
+    process.exit(2);
+  }
+}
+
+const { Parser } = await load("acorn");
 
 const isTs = (f) => /\.(ts|tsx|mts|cts)$/.test(f);
 
 /** Acorn parser for the file; TypeScript support is loaded lazily so plain-JS users need no extra package. */
 async function parserFor(file) {
   if (!isTs(file)) return Parser;
-  const { tsPlugin } = await import("@sveltejs/acorn-typescript");
+  const { tsPlugin } = await load("@sveltejs/acorn-typescript");
   return Parser.extend(tsPlugin({ jsx: /x$/.test(file) }));
 }
 
