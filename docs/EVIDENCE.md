@@ -78,10 +78,15 @@ The check listed 53 of them and nothing else; the one it missed is equivalent (b
 three suites also measured with Cosmic Ray it named exactly the same lines. It takes one extra run of the suite, under
 two seconds there, against more than five minutes for the full mutation run (524 mutants of every kind).
 
+The JavaScript version was compared with Stryker on the TypeScript targets of `evals/`: the 14 suites written by agents,
+and five of them cut to one test in four, because the full ones leave almost no limit untested. Of 30 surviving boundary
+mutants the check listed 11, with no false alarm. In the other 19 the suite does reach the limit: 15 are equivalent and
+in 4 no test checks the result there. That is the part only mutation can find.
+
 ## Not supported
 
-- **The boundary check improving the suites an agent writes**: it was measured as a detector, on one module, not inside
-  the loop.
+- **The boundary check improving the suites an agent writes**: it was measured as a detector, not inside the
+  loop.
 - **Skills improving suite strength** with a strong model on small modules: no measurable effect.
 - `diff-scoped-testing` and `api-endpoint-testing`: both arms reached the ceiling on the one diff and the one
   endpoint tried, so no effect can be claimed in either direction.

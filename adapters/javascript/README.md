@@ -1,7 +1,7 @@
 # JavaScript adapter
 
 Measures Jest-style tests (`it`, `test`, `expect`) with **Vitest** (baseline), **V8 coverage** and
-**Stryker** (mutation). Contract: [../README.md](../README.md).
+**Stryker** (mutation), plus a boundary check of its own. Contract: [../README.md](../README.md).
 
 ## Requirements
 
@@ -20,7 +20,7 @@ cd adapters/javascript && npm install
 > **Vitest 5 is not supported for mutation yet.** With vitest 5.0 and `@stryker-mutator/vitest-runner`
 > 10.0, Stryker reports every mutant as "Survived" without running a single test: a silent failure that
 > would show as a 0 % score. `gates.mjs` detects Vitest ≥ 5 and returns a `mutation.error` instead.
-> Baseline and coverage still work on Vitest 5. Validated: vitest 4.1.11, @vitest/coverage-v8 4.1.11,
+> Baseline, coverage and the boundary check still work on Vitest 5. Validated: vitest 4.1.11, @vitest/coverage-v8 4.1.11,
 > @stryker-mutator/core 10.0.0, Node 24.
 
 ## Usage
@@ -37,6 +37,10 @@ node adapters/javascript/smells.mjs src/pricing.test.js
   the numbers describe that suite and not the whole repo. The file is deleted afterwards. Its name
   is unique to each run, so several runs can work on one project at the same time.
 - **Sources are not modified.** Stryker mutates inside its own sandbox copy of the project.
+- **Boundary check** (`boundaries.mjs`): one more run of the suite, with the ordered comparisons of the target
+  instrumented in memory by a Vite plugin; nothing extra to install. It lists those whose two sides were never equal.
+  In TypeScript, `line` is the line of your source and `expression` is the compiled text, without type annotations.
+  If the suite fails only when instrumented (a test that reads a function's source, for example), the field is an error.
 - **Mutant keys** are `file:mutator:line:column`, stable while the source does not change.
 - **Survivors** include Stryker's `NoCoverage` mutants (no test reaches them); the `status` field tells
   them apart from `Survived`. Both count against the score.
@@ -48,6 +52,8 @@ node adapters/javascript/smells.mjs src/pricing.test.js
 
 ## Limits
 
+- The boundary check covers `.js`, `.ts`, `.jsx`, `.tsx` and their `.mjs`/`.cts` variants, not `.vue` or `.svelte`, and
+  does not see comparisons that run in a worker or another process.
 - Vitest only. Jest projects need a Jest runner (planned).
 - `smells.mjs` parses JavaScript and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`). JSX inside a `.jsx` or `.js` file
   is not supported: the run stops with a parse error that names the file.

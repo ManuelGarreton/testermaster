@@ -63,7 +63,7 @@ Rules:
 - `missing_branches` holds adapter-specific location pairs; see each adapter's README.
 - Fractions are in [0, 1]. `mutation.score = killed / total` where timeouts count as killed.
 - If the baseline fails, `coverage`, `boundaries` and `mutation` are `null`: a red suite is not measured.
-- `boundaries` (optional, Python only today) lists the ordered comparisons whose two sides were never equal while the
+- `boundaries` (optional for new adapters) lists the ordered comparisons whose two sides were never equal while the
   suite ran. Swapping `>` for `>=` changes nothing there, so each entry is a boundary mutant certain to survive, found
   in one run instead of one per mutant. `nearest` is the closest pair of values seen and is absent when there is no
   distance between them; `runs: 0` means the comparison never ran. An empty list says every limit was reached, **not**

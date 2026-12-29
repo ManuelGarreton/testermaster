@@ -17,7 +17,7 @@ with coverage and mutation testing, and audits the suite for test smells.
 | **Skills** (language-agnostic) | Design: `test-technique-router`, `equivalence-partitioning`, `boundary-value-analysis`, `decision-table`, `state-transition`, `combinatorial-testing`, `property-based-testing`, `fuzz-testing`, `api-endpoint-testing`, `characterization-testing`. Isolation and measurement: `test-doubles`, `coverage-criteria`, `mutation-feedback-loop`. Scope and quality: `diff-scoped-testing`, `bug-fix-testing`, `test-smells`, `static-analysis-rules` |
 | **Agents** | `test-designer`: infer spec → route → write → measure → iterate → audit → report. `claim-verifier`: independently tries to refute a spec smell or an equivalent-mutant claim before it reaches the report |
 | **Commands** | `/gen-tests`, `/test-diff`, `/mutation-report`, `/audit-smells` |
-| **Adapters** | Per-language measurement behind one JSON contract. The Python one also lists the limits no test reaches, in a single run (`boundaries`). Python and JavaScript (Vitest) work today; see [adapters/](adapters/) |
+| **Adapters** | Per-language measurement behind one JSON contract. Both also list the limits no test reaches, in a single run (`boundaries`). Python and JavaScript (Vitest) work today; see [adapters/](adapters/) |
 
 ## How it works
 

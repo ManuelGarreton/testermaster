@@ -50,7 +50,7 @@ def test_simultaneous_runs_in_one_project_do_not_share_temporary_files(project):
         time.sleep(0.02)
     results = [json.loads(r.stdout.read()) for r in runs]
 
-    configs = {name for name in seen if name.endswith(".mjs")}
+    configs = {name for name in seen if name.endswith("vitest.config.mjs")}
     assert len(configs) == 2, seen
     for out in results:
         assert out["baseline"]["stability"]["stable"]
