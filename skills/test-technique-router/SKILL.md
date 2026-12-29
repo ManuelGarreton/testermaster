@@ -1,6 +1,10 @@
 ---
 name: test-technique-router
 description: Choose which black-box test-design techniques (equivalence partitioning, boundary values, decision table, state transition, pairwise) fit a unit, based on the shape of its inferred specification. Use before designing tests for any function, class or module, in any language.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Router: which technique for which unit

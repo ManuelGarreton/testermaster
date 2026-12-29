@@ -72,8 +72,16 @@ planted defects unchanged (7/10 and 10/10), and the suites 41 % and 29 % smaller
 (62 against 106 tests, 88 against 124). A leaner suite at equal detection is the only measured effect; one run per
 cell.
 
+**11. The boundary check finds the surviving boundary mutants without mutating.** On a private service module of about
+140 lines, with 21 ordered comparisons and five existing suites (51 to 90 tests each), 54 boundary mutants survived.
+The check listed 53 of them and nothing else; the one it missed is equivalent (both sides give the same value). On the
+three suites also measured with Cosmic Ray it named exactly the same lines. It takes one extra run of the suite, under
+two seconds there, against more than five minutes for the full mutation run (524 mutants of every kind).
+
 ## Not supported
 
+- **The boundary check improving the suites an agent writes**: it was measured as a detector, on one module, not inside
+  the loop.
 - **Skills improving suite strength** with a strong model on small modules: no measurable effect.
 - `diff-scoped-testing` and `api-endpoint-testing`: both arms reached the ceiling on the one diff and the one
   endpoint tried, so no effect can be claimed in either direction.

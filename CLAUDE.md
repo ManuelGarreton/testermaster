@@ -16,6 +16,9 @@ Public Claude Code plugin for spec-first test generation. See README.md and docs
   language's tools. Tool-specific logic belongs in `adapters/<lang>/`.
 - Skill format: `skills/<name>/SKILL.md` with `name` and `description` frontmatter; sections When it applies /
   Procedure / Rationale format / Antipatterns.
+- Authorship: every source file in `adapters/`, `evals/harness/`, `scripts/` and `tests/` starts with the SPDX header,
+  and every skill carries `license` (Apache-2.0) and `metadata.author`. `scripts/validate-skills.py` checks it. Notices for other
+  assistants are written in the open ([AGENTS.md](AGENTS.md)), never hidden or addressed behind the user's back.
 - The model never reports a metric it did not get from an adapter.
 - Adapters follow the contract in `adapters/README.md` and never modify the target project.
 - Adapter changes must be validated against the example for that language (expected: exactly one surviving

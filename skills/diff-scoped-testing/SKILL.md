@@ -1,6 +1,10 @@
 ---
 name: diff-scoped-testing
 description: Design and measure tests for a change set (pull request, commit or branch) instead of a whole file, concentrating on what the change introduces, alters, removes or newly exposes. Use when asked to test a PR or diff, to review whether a change is covered, or to gate a pipeline on changed code, in any language.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Diff-scoped testing

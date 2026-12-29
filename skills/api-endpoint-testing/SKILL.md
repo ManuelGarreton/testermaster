@@ -1,6 +1,10 @@
 ---
 name: api-endpoint-testing
 description: "Derive tests for HTTP or RPC endpoints from their contract: an authorization matrix (anonymous, expired, wrong role, wrong owner, right owner), input validation partitions, the outcomes an endpoint is specified to produce, and abuse controls. Use for route handlers, controllers and service APIs in any framework."
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # API endpoint testing

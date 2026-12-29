@@ -1,6 +1,10 @@
 ---
 name: test-smells
 description: Detect and refactor test smells (assertion roulette, conditional logic, duplicate asserts, magic numbers, assertion-free tests, nondeterminism, interdependence, over-mocking) in a test suite in any language. Use when writing, reviewing or auditing tests, and on every suite TesterMaster generates.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Test smells
@@ -33,8 +37,8 @@ a hit means "review this", not "this is wrong". Apply the catalog by judgment; a
    `line`, and `confidence`). Triage `high` first. Treat `low` as a prompt to glance, not a defect: expected
    values written as literals, a loop over a data table or `Date.now()` as a base for relative test data are
    usually fine.
-2. Read the suite with the catalog open and add what the script cannot see (tautological oracle, mystery
-   guest, eager test).
+2. Read the suite with the catalog open and add what the script cannot see (mystery guest, eager test, and
+   most tautological oracles: scripts recognize one form, `deposit(order) == price(order) * 0.1`).
 3. For each finding give a verdict: **fix**, **accept** (with reason) or **false positive**.
 4. Refactor without changing what the suite covers: re-run the gates before and after. Coverage and
    mutation score must not drop; if they do, the refactor lost a case.

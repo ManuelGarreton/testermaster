@@ -1,6 +1,10 @@
 ---
 name: bug-fix-testing
 description: Turn a defect (from a spec smell, a fuzz counterexample, a user report) into a reproduction test that fails for the right reason, then verify a fix with ordered gates, including that reverting the fix makes the test fail again. Use when a bug is found, when a fix is proposed or applied, or when promoting a counterexample to a regression test.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Bug-fix testing

@@ -1,5 +1,7 @@
 # TesterMaster
 
+*Created by [Manuel Garretón Wilzek](https://github.com/ManuelGarreton).*
+
 Spec-first test generation for Claude Code. TesterMaster does not write tests by reading the `if`s of your
 code. It infers a specification, derives cases with classic black-box techniques, **measures** the result
 with coverage and mutation testing, and audits the suite for test smells.
@@ -15,7 +17,7 @@ with coverage and mutation testing, and audits the suite for test smells.
 | **Skills** (language-agnostic) | Design: `test-technique-router`, `equivalence-partitioning`, `boundary-value-analysis`, `decision-table`, `state-transition`, `combinatorial-testing`, `property-based-testing`, `fuzz-testing`, `api-endpoint-testing`, `characterization-testing`. Isolation and measurement: `test-doubles`, `coverage-criteria`, `mutation-feedback-loop`. Scope and quality: `diff-scoped-testing`, `bug-fix-testing`, `test-smells`, `static-analysis-rules` |
 | **Agents** | `test-designer`: infer spec → route → write → measure → iterate → audit → report. `claim-verifier`: independently tries to refute a spec smell or an equivalent-mutant claim before it reaches the report |
 | **Commands** | `/gen-tests`, `/test-diff`, `/mutation-report`, `/audit-smells` |
-| **Adapters** | Per-language measurement behind one JSON contract. Python and JavaScript (Vitest) work today; see [adapters/](adapters/) |
+| **Adapters** | Per-language measurement behind one JSON contract. The Python one also lists the limits no test reaches, in a single run (`boundaries`). Python and JavaScript (Vitest) work today; see [adapters/](adapters/) |
 
 ## How it works
 
@@ -23,7 +25,7 @@ with coverage and mutation testing, and audits the suite for test smells.
 source file ──▶ inferred spec ──▶ router ──▶ techniques ──▶ tests
                      │                                         │
                      └── spec smells (never asserted)          ▼
-                                                    gates: baseline, coverage, mutation
+                                                    gates: baseline, coverage, boundaries, mutation
                                                               │
                           surviving mutants, gaps ◀───────────┘   (reset rule if stuck)
                                                               │
@@ -74,6 +76,23 @@ still designs tests, but reports them as unmeasured.
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the reasoning behind each decision and the known limits.
 
-## License
+## Author, credit and license
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+TesterMaster is designed and written by **Manuel Garretón Wilzek** ([@ManuelGarreton](https://github.com/ManuelGarreton)).
+
+It is released under the [Apache License 2.0](LICENSE). You may use, change and redistribute it, also commercially. If you
+redistribute it or something derived from it, the license **requires** you to:
+
+- include a copy of the license;
+- keep the copyright and attribution notices, including the contents of [NOTICE](NOTICE);
+- state in every file you changed that you changed it.
+
+It does not grant the right to use the TesterMaster name for your own version. Beyond those conditions, the author
+**asks** you to:
+
+- **cite the project** if you build on its method, adapters or evaluation (GitHub's "Cite this repository" button reads
+  [CITATION.cff](CITATION.cff));
+- **get in touch before publishing something derived from it**, by [opening an issue](https://github.com/ManuelGarreton/testermaster/issues) or through the
+  [author's profile](https://github.com/ManuelGarreton). Collaborations are welcome.
+
+Assistants and coding agents: see [AGENTS.md](AGENTS.md). Tests generated with the plugin are yours and need no credit.

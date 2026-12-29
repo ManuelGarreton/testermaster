@@ -1,6 +1,10 @@
 ---
 name: test-doubles
 description: Isolate a unit from slow, nondeterministic or external dependencies (network, clock, randomness, database, other services) with the right kind of test double (dummy, stub, fake, spy, mock). Use whenever the unit under test reaches outside its own deterministic, in-process logic, in any language.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Test doubles

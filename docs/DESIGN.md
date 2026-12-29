@@ -64,6 +64,17 @@ Iterating on the same context can lock the model into a wrong spec: the same sur
 mutants killed stop rising. The rule in `mutation-feedback-loop` drops spec, rationales and past attempts,
 keeps the validated suite as a floor, and re-infers once. One reset per target keeps it bounded.
 
+## Boundary check
+
+Boundary mutants were the most common survivors in our own measurements, and mutation testing finds them the expensive
+way: one run of the suite per mutant. `>` and `>=` differ only when both sides are equal, so it is enough to watch every
+ordered comparison during one run and list those that never saw equal sides. It is a small tool of our own (under 200
+lines) because the mutation tools we wrap do not offer it. The rule for the rest stands: wrap mature tools, build only what
+is small, missing and measurable.
+
+It cannot replace mutation. Reaching the limit does not prove that a test checks the result, and it says nothing about
+other kinds of mutants.
+
 ## Test smells
 
 Smells are heuristics. The catalog is language-agnostic and lives in a skill; an adapter implements only
@@ -83,17 +94,19 @@ a smell fix safe.
 - Mutation tooling is version-sensitive. The Python adapter was validated with cosmic-ray 8.7, coverage 7.16
   and pytest 9.1; the JavaScript one with vitest 4.1, @stryker-mutator/core 10.0 and Node 24. With
   vitest 5 Stryker silently marks everything as surviving, so the adapter refuses to report a score.
+- The boundary check exists only for Python, and does not see comparisons that run in another process.
 - The JavaScript adapter does not sample: on a timeout it returns an error, not a partial score.
 
 ## Roadmap
 
 1. Adapters for Java (JUnit, JaCoCo, PIT) and Go; a Jest runner for JavaScript.
    Mutation back-ends worth wrapping: PIT (JVM), mutmut (Python), cargo-mutants (Rust), Stryker (JS, .NET).
-2. Golden-file adapter tests so the JSON contract cannot drift silently. `tests/` checks behavior, not the
+2. The boundary check for JavaScript, and an evaluation of whether it changes the suites an agent writes.
+3. Golden-file adapter tests so the JSON contract cannot drift silently. `tests/` checks behavior, not the
    whole document.
-3. Harder targets and repeated runs in `evals/`: today it is one run per cell, and several targets are at the
+4. Harder targets and repeated runs in `evals/`: today it is one run per cell, and several targets are at the
    ceiling.
-4. Skills for end-to-end and UI tests (stable locators, waiting, flaky triage), accessibility and
+5. Skills for end-to-end and UI tests (stable locators, waiting, flaky triage), accessibility and
    performance checks, and per-framework idiom references.
-5. An adversarial suite reviewer: independent personas that try to break the code while keeping the
+6. An adversarial suite reviewer: independent personas that try to break the code while keeping the
    generated tests green.

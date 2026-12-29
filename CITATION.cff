@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use TesterMaster, or build on its method, adapters or evaluation, please cite it as below."
+title: "TesterMaster: spec-first test generation for Claude Code"
+type: software
+authors:
+  - given-names: Manuel
+    family-names: Garretón Wilzek
+repository-code: "https://github.com/ManuelGarreton/testermaster"
+license: Apache-2.0
+abstract: >-
+  A Claude Code plugin that infers a specification, derives tests with black-box techniques, measures them with
+  coverage, boundary and mutation gates, and reports where code and likely intent disagree.
+keywords:
+  - software testing
+  - mutation testing
+  - test generation
+  - large language models

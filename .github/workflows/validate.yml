@@ -24,7 +24,7 @@ jobs:
       - run: pip install -r tests/requirements.txt
       - shell: bash
         run: |
-          python -m pytest tests/test_python_adapter.py -rs | tee report.txt
+          python -m pytest tests --ignore tests/test_javascript_adapter.py -rs | tee report.txt
           ! grep SKIPPED report.txt
 
   javascript-adapter:

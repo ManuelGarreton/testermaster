@@ -1,6 +1,10 @@
 ---
 name: characterization-testing
 description: Write tests for code that has no specification by first inferring a spec, deriving cases from it, and reporting spec smells instead of pinning suspicious behavior. Use when asked to generate tests for existing code without requirements or docs.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Characterization testing with an inferred spec

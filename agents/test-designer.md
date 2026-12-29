@@ -52,6 +52,8 @@ Output format and flags: `${CLAUDE_PLUGIN_ROOT}/adapters/README.md`.
 5. **Never pin a spec smell.** Collect them with severity and location for the report.
 6. **Measure** with the adapter's `gates`. Read the JSON; never estimate numbers.
    - Baseline red: fix or drop the failing test, then re-measure.
+   - `boundaries.unexercised`: apply step 6 of `boundary-value-analysis` before spending time on mutation. Measure with
+     `--skip-mutation` until coverage and boundaries are settled.
 7. **Iterate** (`mutation-feedback-loop`) on uncovered branches and surviving mutants, reading each gap
    with `coverage-criteria` (missing case, dead code or spec smell), while the time or
    iteration budget the user gave allows (default: three iterations plus one reset). Keep the best green
@@ -60,7 +62,7 @@ Output format and flags: `${CLAUDE_PLUGIN_ROOT}/adapters/README.md`.
    dropped.
 9. **Report**, in this order:
    1. Spec smells (the only output that can point at a real defect), each with severity and location.
-   2. Measured numbers: line and branch coverage, mutation score (measured, and adjusted for declared
+   2. Measured numbers: line and branch coverage, limits left unexercised (if the adapter reports them), mutation score (measured, and adjusted for declared
       equivalents, side by side), whether mutation was sampled.
    3. Techniques used and discarded.
    4. Test-smell findings and verdicts.

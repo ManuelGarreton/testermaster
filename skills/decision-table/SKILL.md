@@ -1,6 +1,10 @@
 ---
 name: decision-table
 description: Enumerate combinations of boolean conditions and derive one test per surviving column. Use when output depends on two or more interacting conditions (compound ifs, crossed elif chains, feature flags).
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Decision table

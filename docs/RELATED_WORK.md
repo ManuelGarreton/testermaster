@@ -38,6 +38,8 @@ Where a license is ShareAlike or copyleft, only ideas were used, rewritten from 
 
 ## Tools worth wrapping in adapters
 
+Wrapped, not reimplemented: see "Boundary check" in [DESIGN.md](DESIGN.md) for when a tool of our own is justified.
+
 Mutation: Stryker, PIT, mutmut, cargo-mutants. Properties: Hypothesis, fast-check. Search-based
 generation: Pynguin, EvoSuite. API: Schemathesis. Integration: Testcontainers. Load: k6. Accessibility:
 axe-core. Security (dynamic): OWASP ZAP and autonomous pentest tools as a complementary CI layer.

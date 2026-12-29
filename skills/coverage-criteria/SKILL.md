@@ -1,6 +1,10 @@
 ---
 name: coverage-criteria
 description: Choose and interpret structural coverage criteria (statement, branch, condition) from measured adapter output, and use uncovered elements to find missing spec cases instead of padding tests. Use when reading gate results or deciding how much coverage to ask for.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Coverage criteria

@@ -1,6 +1,10 @@
 ---
 name: static-analysis-rules
 description: Decide when a recurring defect pattern belongs in a static rule (a syntax-tree visitor or linter check) instead of per-instance tests, design the rule with an explicit false-positive policy, and test the rule itself with positive and negative cases. Use when the same defect shape keeps appearing, when reviewing for dangerous constructs, or when extending the test-smell checks, in any language that has a parser.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Static analysis rules

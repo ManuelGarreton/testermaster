@@ -1,6 +1,10 @@
 ---
 name: combinatorial-testing
 description: Cover every pair of parameter values at least once with a small covering array instead of the full cartesian product. Use for units with three or more independent parameters or options, each with several value classes.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Combinatorial testing (pairwise)

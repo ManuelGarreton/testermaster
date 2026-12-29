@@ -1,6 +1,10 @@
 ---
 name: fuzz-testing
 description: Generate many unexpected inputs with random, mutation-based or search-based fuzzing to find crashes, unhandled errors and invariant violations, or to reach branches that hand-written cases miss; commit the result as a seeded, bounded, deterministic test. Use for parsers, validators, decoders and anything fed structured or untrusted input, in any language.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Fuzz testing

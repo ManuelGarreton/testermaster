@@ -1,6 +1,10 @@
 ---
 name: mutation-feedback-loop
 description: Improve a generated test suite using coverage gaps and surviving mutants from mutation testing, with a reset rule for when iterations stop helping. Use after a first suite exists and measured results (not estimates) are available.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Mutation feedback loop
@@ -24,7 +28,8 @@ or `coverage` comes back as `{"error": ...}`, report it as **unmeasured** with t
    repeat is a filter, not proof of determinism. If the adapter reports no stability data, say stability
    is unmeasured.
 2. **Gate 1, coverage.** Line and branch coverage restricted to the target file. Uncovered lines and
-   branches come back with line numbers.
+   branches come back with line numbers. If the adapter also reports `boundaries`, close those gaps here with
+   `boundary-value-analysis`: each one is a mutant certain to survive, and this check costs one run.
 3. **Gate 2, mutation.** Mutants killed / total. Survivors come back as diff + operator + location.
    Coverage costs seconds, mutation minutes, and a mutant on an unexecuted line survives for a trivial
    reason. So iterate on coverage gaps first, run mutation once coverage is reasonable or stalls, then

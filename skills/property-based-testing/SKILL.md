@@ -1,6 +1,10 @@
 ---
 name: property-based-testing
 description: Write tests that assert a rule over a whole input domain and let a generator hunt for counterexamples, choosing the strongest property the code supports and avoiding properties that assert nothing. Use for encode/decode pairs, parsers, normalizers, validators, sorting and ordering, numeric code and data structures, in any language with a property-testing library.
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Property-based testing

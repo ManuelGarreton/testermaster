@@ -1,6 +1,10 @@
 ---
 name: equivalence-partitioning
 description: Derive test cases by splitting each input domain into classes the unit must treat identically, with one representative per class, including invalid classes. Use for any unit with inputs whose domain can be divided (ranges, strings, collections, types).
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # Equivalence partitioning

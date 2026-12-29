@@ -1,6 +1,10 @@
 ---
 name: state-transition
 description: Test units with persistent internal state by covering every reachable state, every valid transition, and at least one invalid transition. Use for stateful classes (sessions, games, buffers, workflows, connections).
+license: Apache-2.0
+metadata:
+  author: Manuel Garretón Wilzek
+  source: https://github.com/ManuelGarreton/testermaster
 ---
 
 # State transition
